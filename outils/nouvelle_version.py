@@ -19,4 +19,4 @@ t = re.sub(r'versionCode = \d+', f'versionCode = {code}', t)
 t = re.sub(r'versionName = "[^"]+"', f'versionName = "{v}"', t)
 g.write_text(t, encoding='utf-8')
 
-print(f'Version {v} (Android versionCode {code}). Ensuite : git commit, git tag v{v}, git push --tags')
+print(f'Version {v} (Android versionCode {code}). Ensuite : git commit puis git push (GitHub publie la version tout seul)')

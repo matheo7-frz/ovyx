@@ -50,7 +50,7 @@ Mets le dossier `site/` sur Vercel (glisser-déposer, ou relié à GitHub). Gard
 
 ### 6. GitHub (construction du .exe, de l'APK, etc.)
 1. Crée le dépôt `matheo7-frz/ovyx` et envoie tout ce dossier dedans.
-2. Publie une version : `git tag v1.0.0` puis `git push --tags`.
+2. Chaque envoi (`git push`) reconstruit tout ; une nouvelle version est publiée quand son numéro change.
 3. GitHub construit tout (~15 min) et le met dans **Releases** : les boutons du site pointent déjà dessus.
 
 **Signature de l'APK (conseillé)** : sans ça, chaque nouvelle version oblige à désinstaller l'ancienne.
@@ -75,7 +75,7 @@ Garde `ovyx.jks` précieusement et ne le partage jamais.
 ## Mises à jour
 1. Demande la modification à Claude.
 2. Change la version partout : `python outils/nouvelle_version.py 1.1.0`
-3. Envoie sur GitHub : `git add -A && git commit -m "OVYX 1.1.0" && git tag v1.1.0 && git push && git push --tags`
-4. GitHub reconstruit tout et publie la version. Les applis préviennent toutes seules :
+3. Envoie sur GitHub : `git add -A && git commit -m "OVYX 1.1.0" && git push`
+4. GitHub reconstruit tout et, comme le numéro de version a changé, publie la version tout seul. Les applis préviennent toutes seules :
    - appli PC et APK : bouton « ⬆ Mise à jour » qui télécharge la nouvelle version ;
    - extension : bandeau « Nouvelle version » dans la fenêtre de l'extension.
