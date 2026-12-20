@@ -68,8 +68,31 @@ class Config:
 
 
 # ---------- Clé d'accès ----------
+def machine_id():
+    """Identifiant de l'ordinateur, envoyé seulement sous forme d'empreinte."""
+    raw = ''
+    try:
+        if sys.platform == 'win32':
+            import winreg
+            k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\Cryptography', 0,
+                               winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
+            raw = winreg.QueryValueEx(k, 'MachineGuid')[0]
+        else:
+            for f in ('/etc/machine-id', '/var/lib/dbus/machine-id'):
+                if os.path.exists(f):
+                    raw = open(f).read().strip()
+                    break
+    except Exception:
+        pass
+    if not raw:
+        return ''
+    import hashlib
+    return hashlib.sha256(('ovyx-pc|' + raw).encode()).hexdigest()
+
+
 def _call_api(key, install_id):
-    body = json.dumps({'action': 'check', 'key': key, 'install_id': install_id, 'product': 'pc'}).encode()
+    body = json.dumps({'action': 'check', 'key': key, 'install_id': install_id, 'device_id': machine_id(),
+                       'product': 'pc'}).encode()
     req = urllib.request.Request(API, data=body, headers={'Content-Type': 'application/json'}, method='POST')
     with urllib.request.urlopen(req, timeout=10) as r:
         return json.loads(r.read().decode())

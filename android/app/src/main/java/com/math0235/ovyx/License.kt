@@ -1,6 +1,9 @@
 package com.math0235.ovyx
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.provider.Settings
+import java.security.MessageDigest
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -22,6 +25,13 @@ object License {
         return p.getString("install_id", null) ?: UUID.randomUUID().toString().also { p.edit().putString("install_id", it).apply() }
     }
 
+    @SuppressLint("HardwareIds")
+    private fun deviceId(c: Context): String {
+        val raw = Settings.Secure.getString(c.contentResolver, Settings.Secure.ANDROID_ID) ?: return ""
+        return MessageDigest.getInstance("SHA-256").digest(("ovyx-android|" + raw).toByteArray())
+            .joinToString("") { "%02x".format(it) }
+    }
+
     fun savedKey(c: Context): String? = prefs(c).getString("key", null)
 
     fun clear(c: Context) = prefs(c).edit().remove("key").remove("last_ok").remove("last_mode").apply()
@@ -37,7 +47,8 @@ object License {
             con.readTimeout = 10_000
             con.doOutput = true
             con.setRequestProperty("Content-Type", "application/json")
-            val body = JSONObject().put("action", "check").put("key", key).put("install_id", installId(c)).put("product", "android")
+            val body = JSONObject().put("action", "check").put("key", key).put("install_id", installId(c))
+                .put("device_id", deviceId(c)).put("product", "android")
             con.outputStream.use { it.write(body.toString().toByteArray()) }
             val r = JSONObject(con.inputStream.bufferedReader().readText())
             val res = if (r.optBoolean("valid")) {

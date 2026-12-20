@@ -82,6 +82,18 @@ async function load() {
   if (p.avatar_url) $('avatar').src = p.avatar_url; else $('avatar').classList.add('hidden');
   $('key').textContent = p.access_key;
 
+  // Vérifie tout de suite que cet appareil / cette connexion n'a pas déjà eu son mois gratuit
+  let blocked = null;
+  try {
+    let iid = localStorage.getItem('ovyx_iid');
+    if (!iid) { iid = crypto.randomUUID(); localStorage.setItem('ovyx_iid', iid); }
+    const r = await fetch(OVYX.SUPABASE_URL + '/functions/v1/license', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: p.access_key, install_id: iid, product: 'site' })
+    }).then(r => r.json());
+    if (r.reason === 'trial_used') { blocked = r.message; p.trial_end = new Date().toISOString(); }
+  } catch {}
+
   const now = Date.now();
   const paid = p.sub_ends && new Date(p.sub_ends) > now && PAID.includes(p.sub_status);
   const trial = new Date(p.trial_end) > now;
@@ -97,7 +109,7 @@ async function load() {
     st.textContent = `🎁 Essai gratuit : encore ${left} jour${left > 1 ? 's' : ''} (jusqu'au ${date(p.trial_end)})`;
   } else {
     st.className = 'status off';
-    st.textContent = '⛔ Ton accès est terminé. Abonne-toi pour continuer.';
+    st.textContent = blocked ? '⛔ ' + blocked : '⛔ Ton accès est terminé. Abonne-toi pour continuer.';
   }
 
   const q = `?checkout[custom][user_id]=${encodeURIComponent(p.id)}` + (p.email ? `&checkout[email]=${encodeURIComponent(p.email)}` : '');
