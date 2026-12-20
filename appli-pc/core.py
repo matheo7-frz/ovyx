@@ -12,7 +12,7 @@ import uuid
 import yt_dlp
 
 APP_NAME = 'OVYX'
-VERSION = '1.0.4'
+VERSION = '1.0.5'
 API = 'https://ctlpisttwjiyfygfsiqm.supabase.co/functions/v1/license'
 SITE = 'https://matheo7-frz.github.io/ovyx'
 OFFLINE_GRACE = 3 * 86400
@@ -21,8 +21,10 @@ GITHUB_REPO = 'matheo7-frz/ovyx'
 QUALITIES = [
     ('Meilleure qualité (jusqu\'à 4K)', 'best'),
     ('2160p · 4K', 2160), ('1440p · 2K', 1440), ('1080p · Full HD', 1080),
-    ('720p · HD', 720), ('480p', 480), ('Son seulement (MP3)', 'mp3'),
+    ('720p · HD', 720), ('480p', 480),
 ]
+FORMATS = [('🎬  Vidéo (MP4)', 'mp4'), ('🎵  Musique (MP3)', 'mp3')]
+LANGS = [('🇫🇷  Français', 'fr'), ('🇬🇧  English', 'en'), ('🌐  Original', 'orig')]
 
 
 # ---------- Réglages ----------
@@ -144,9 +146,10 @@ def ffmpeg_dir():
 
 
 class Job:
-    def __init__(self, url, quality, out_dir):
+    def __init__(self, url, quality, out_dir, fmt='mp4', lang='fr'):
         self.url = url
-        self.quality = quality
+        self.quality = 'mp3' if fmt == 'mp3' else quality
+        self.lang = lang
         self.out_dir = out_dir
         self.title = url
         self.status = 'En attente…'
@@ -192,16 +195,18 @@ def build_options(job, hook, pp_hook):
     ff = ffmpeg_dir()
     if ff:
         opts['ffmpeg_location'] = ff
+    # Langue du son : on essaie d'abord la langue choisie, sinon le son par défaut
+    la = '' if job.lang == 'orig' else f'[language^={job.lang}]'
     if q == 'best':
-        opts['format'] = 'bv*+ba/b'
+        opts['format'] = f'bv*+ba{la}/bv*+ba/b' if la else 'bv*+ba/b'
     elif q == 'mp3':
-        opts['format'] = 'ba/b'
+        opts['format'] = f'ba{la}/ba/b' if la else 'ba/b'
         opts['outtmpl'] = os.path.join(job.out_dir, '%(title).150B.%(ext)s')
         opts['postprocessors'] = [{'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '320'}]
         opts.pop('merge_output_format')
     else:
         h = int(q)
-        opts['format'] = f'bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b'
+        opts['format'] = (f'bv*[height<={h}]+ba{la}/' if la else '') + f'bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b'
     return opts
 
 
@@ -216,6 +221,49 @@ def fix_unknown_audio(info):
         if f.get('vcodec') not in (None, 'none') or (f.get('height') and f.get('vcodec') != 'none'):
             if f.get('acodec') in (None, 'unknown') and str(f.get('protocol', '')).startswith(('m3u8', 'http_dash', 'dash')):
                 f['acodec'] = 'none'
+
+
+MEDIA_RE = r'''["'(]([^"'()\s<>]+?\.(?:m3u8|mpd|mp4|webm|m4v|mov)(?:\?[^"'()\s<>]*)?)["')]'''
+
+
+def find_media_in_page(page_url):
+    """Cherche les liens de vidéos écrits dans la page (pour les sites que yt-dlp ne connaît pas)."""
+    import re
+    from urllib.parse import urljoin
+    req = urllib.request.Request(page_url, headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) OVYX'})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        html = r.read(3_000_000).decode('utf-8', errors='ignore')
+    found = []
+    for m in re.finditer(MEDIA_RE, html.replace('\\/', '/'), re.I):
+        u = urljoin(page_url, m.group(1))
+        if u.startswith('http') and u not in found:
+            found.append(u)
+    return found[:12]
+
+
+def page_title(page_url):
+    import re, html as h
+    try:
+        req = urllib.request.Request(page_url, headers={'User-Agent': 'Mozilla/5.0 OVYX'})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            t = re.search(r'<title[^>]*>(.*?)</title>', r.read(500_000).decode('utf-8', 'ignore'), re.I | re.S)
+        return h.unescape(t.group(1)).strip()[:150] if t else None
+    except Exception:
+        return None
+
+
+def pick_longest(ydl, urls):
+    """Analyse chaque vidéo trouvée et garde la plus longue (la vraie, pas la bande-annonce)."""
+    best, best_d = None, -1
+    for u in urls:
+        try:
+            info = ydl.extract_info(u, download=False)
+        except Exception:
+            continue
+        d = info.get('duration') or 0
+        if d > best_d:
+            best, best_d = info, d
+    return best
 
 
 def run_job(job, on_update):
@@ -255,9 +303,24 @@ def run_job(job, on_update):
 
     try:
         with yt_dlp.YoutubeDL(build_options(job, hook, pp_hook)) as ydl:
-            info = ydl.extract_info(job.url, download=False)
+            try:
+                info = ydl.extract_info(job.url, download=False)
+            except yt_dlp.utils.DownloadError as e:
+                if 'Unsupported URL' not in str(e):
+                    raise
+                job.status = 'Recherche de la vidéo dans la page…'
+                on_update(job)
+                info = pick_longest(ydl, find_media_in_page(job.url))
+                if not info:
+                    raise
+                if not info.get('title') or info.get('title') in ('master', 'index', 'playlist', 'p'):
+                    info['title'] = page_title(job.url) or info.get('title')
             if info.get('_type') == 'playlist' and info.get('entries'):
-                info = next(e for e in info['entries'] if e)
+                # Page avec plusieurs vidéos : on prend la plus longue (la vraie vidéo, pas la bande-annonce)
+                entries = [e for e in info['entries'] if e]
+                info = max(entries, key=lambda e: e.get('duration') or 0)
+                if info.get('_type') == 'url':
+                    info = ydl.extract_info(info['url'], download=False)
             job.title = info.get('title') or job.url
             fix_unknown_audio(info)
             job.status = 'Démarrage…'
@@ -343,6 +406,15 @@ def register_protocol():
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
     except Exception:
         pass
+
+
+def parse_link(arg):
+    """ovyx://telecharger?url=...&f=mp3&l=en -> (url, format, langue)"""
+    from urllib.parse import urlparse, parse_qs
+    if arg.startswith('ovyx://telecharger'):
+        q = parse_qs(urlparse(arg).query)
+        return (q.get('url') or [''])[0], (q.get('f') or [None])[0], (q.get('l') or [None])[0]
+    return url_from_arg(arg), None, None
 
 
 def url_from_arg(arg):

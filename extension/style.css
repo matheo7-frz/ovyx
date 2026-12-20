@@ -88,3 +88,11 @@ select { background: var(--card2); color: var(--txt); border: 1px solid #ffffff2
 .appcard .big { font-size: 26px; }
 .appcard p { font-size: 12px; } .appcard small { color: var(--dim); }
 .appcard a { color: var(--dim); font-size: 11px; }
+
+.prefs { display: flex; gap: 8px; padding: 10px 10px 0; }
+.seg { display: flex; flex: 1; background: var(--card); border: 1px solid #ffffff15; border-radius: 9px; padding: 3px; }
+.seg button { flex: 1; background: transparent; color: var(--dim); padding: 6px 4px; font-size: 12px; border-radius: 7px; }
+.seg button.on { background: var(--red); color: #fff; }
+.seg button:hover { box-shadow: none; }
+.prefs select { font-size: 12px; }
+.main { display: inline-block; font-size: 10px; font-weight: 800; color: #3dffa0; background: #3dffa018; border-radius: 6px; padding: 1px 6px; margin-bottom: 3px; }

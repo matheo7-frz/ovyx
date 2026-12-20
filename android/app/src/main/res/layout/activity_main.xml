@@ -62,6 +62,13 @@
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:orientation="horizontal" android:layout_marginTop="10dp">
+            <Spinner android:id="@+id/format" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
+                android:background="@drawable/input" android:popupBackground="@color/card" />
+            <Spinner android:id="@+id/lang" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
+                android:layout_marginStart="8dp" android:background="@drawable/input" android:popupBackground="@color/card" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:layout_marginTop="8dp">
             <Spinner android:id="@+id/quality" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
                 android:background="@drawable/input" android:popupBackground="@color/card" />
             <Button android:id="@+id/btnGo" android:layout_width="wrap_content" android:layout_height="48dp"

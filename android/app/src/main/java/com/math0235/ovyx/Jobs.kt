@@ -4,7 +4,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 
-class Job(val id: String, val url: String, val quality: String) {
+class Job(val id: String, val url: String, val quality: String, val lang: String = "fr") {
     @Volatile var title: String = url
     @Volatile var status: String = "En attente…"
     @Volatile var progress: Float = 0f

@@ -87,11 +87,30 @@ function showAppCard(tab, unlocked) {
   if (!APP_SITES.test(host) || !unlocked) { card.classList.add('hidden'); return false; }
   card.classList.remove('hidden');
   $('openApp').onclick = () => {
-    chrome.tabs.update(tab.id, { url: 'ovyx://telecharger?url=' + encodeURIComponent(tab.url) });
+    chrome.tabs.update(tab.id, { url: 'ovyx://telecharger?url=' + encodeURIComponent(tab.url) + '&f=' + PREFS.fmt + '&l=' + PREFS.lang });
     setTimeout(() => window.close(), 300);
   };
   $('getApp').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: APP.SITE + '/#telecharger' }); };
   return true;
+}
+
+let PREFS = { fmt: 'mp4', lang: 'fr' };
+async function loadPrefs() {
+  const r = await chrome.storage.local.get('prefs');
+  PREFS = { ...PREFS, ...(r.prefs || {}) };
+  document.querySelectorAll('#fmt button').forEach(b => {
+    b.classList.toggle('on', b.dataset.v === PREFS.fmt);
+    b.onclick = async () => { PREFS.fmt = b.dataset.v; await chrome.storage.local.set({ prefs: PREFS }); loadPrefs(); };
+  });
+  $('lang').value = PREFS.lang;
+  $('lang').onchange = () => { PREFS.lang = $('lang').value; chrome.storage.local.set({ prefs: PREFS }); };
+}
+
+function fmtDur(s) {
+  if (!s) return '';
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`;
 }
 
 async function render(tab, unlocked) {
@@ -108,9 +127,17 @@ async function render(tab, unlocked) {
     items.push({ url, kind: ext === 'm3u8' ? 'hls' : ext === 'mpd' ? 'dash' : 'file', ext, size: 0, name: path.split('/').pop() || 'media' });
   }
   items = await hideHlsChildren(items);
-  // Les flux complets (vidéo + son en qualité max) d'abord, puis les plus gros fichiers
-  const rank = i => (i.kind === 'file' ? 1 : 0);
-  items.sort((a, b) => rank(a) - rank(b) || (b.size || 0) - (a.size || 0));
+  // Durée de chaque flux : la vraie vidéo (la plus longue) passe avant les bandes-annonces et les pubs
+  await Promise.all(items.filter(i => i.kind !== 'file').slice(0, 8).map(async i => { i.dur = await Grab.duration(i.url, i.kind); }));
+  await Promise.all(items.filter(i => i.kind === 'file' && !AUDIO_EXT.includes(i.ext)).slice(0, 8).map(i => new Promise(res => {
+    const v = document.createElement('video');
+    v.preload = 'metadata'; v.muted = true;
+    const end = () => { i.dur = isFinite(v.duration) ? v.duration : 0; v.src = ''; res(); };
+    v.onloadedmetadata = end; v.onerror = () => res(); setTimeout(res, 2500);
+    v.src = i.url;
+  })));
+  items.sort((a, b) => (b.dur || 0) - (a.dur || 0) || (a.kind === 'file') - (b.kind === 'file') || (b.size || 0) - (a.size || 0));
+  const mainIdx = items.length > 1 && items[0].dur ? 0 : -1;
 
   const list = $('list');
   list.innerHTML = '';
@@ -134,9 +161,16 @@ async function render(tab, unlocked) {
     name.title = it.url;
     const meta = document.createElement('div');
     meta.className = 'meta';
-    meta.textContent = stream
-      ? 'Vidéo entière + son · meilleure qualité (jusqu\'à 4K) · MP4'
-      : (isAudio ? 'Audio' : 'Vidéo') + (it.size ? ' · ' + fmtSize(it.size) : '') + ' · ' + it.ext.toUpperCase();
+    const d = it.dur ? '⏱ ' + fmtDur(it.dur) + ' · ' : '';
+    meta.textContent = d + (stream
+      ? 'Vidéo entière + son · qualité max (jusqu\'à 4K)'
+      : (isAudio ? 'Audio' : 'Vidéo') + (it.size ? ' · ' + fmtSize(it.size) : '') + ' · ' + it.ext.toUpperCase());
+    if (idx === mainIdx) {
+      const tag = document.createElement('span');
+      tag.className = 'main';
+      tag.textContent = '▶ Vidéo principale';
+      info.prepend(tag);
+    }
     info.append(name, meta);
 
     const actions = document.createElement('div');
@@ -146,8 +180,9 @@ async function render(tab, unlocked) {
     if (stream) dl.className = 'cyan';
     dl.disabled = !unlocked;
     dl.onclick = () => {
-      if (stream) {
-        chrome.tabs.create({ url: 'dl.html?k=' + it.kind + '&u=' + encodeURIComponent(it.url) + '&t=' + encodeURIComponent(title) });
+      if (stream || PREFS.fmt === 'mp3') {
+        chrome.tabs.create({ url: 'dl.html?k=' + it.kind + '&u=' + encodeURIComponent(it.url) + '&t=' + encodeURIComponent(title)
+          + '&f=' + PREFS.fmt + '&l=' + PREFS.lang });
         window.close();
       } else {
         const suffix = idx > 0 ? ' (' + (idx + 1) + ')' : '';
@@ -202,6 +237,7 @@ async function checkUpdate() {
 async function main() {
   checkUpdate();
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  await loadPrefs();
   const unlocked = await showLicense();
   await render(tab, unlocked);
 

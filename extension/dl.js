@@ -3,6 +3,7 @@
 const $ = id => document.getElementById(id);
 const P = new URLSearchParams(location.search);
 const SRC = P.get('u'), KIND = P.get('k') || 'hls', TITLE = P.get('t') || 'video';
+const FMT = P.get('f') === 'mp3' ? 'mp3' : 'mp4', LANG = P.get('l') || 'fr';
 let ctrl = null, options = [];
 
 $('title').textContent = TITLE;
@@ -27,9 +28,10 @@ async function start(opt) {
   const signal = ctrl.signal;
   $('again').classList.add('hidden');
   $('cancel').classList.remove('hidden');
-  $('quality').textContent = opt.label;
+  $('quality').textContent = FMT === 'mp3' ? '🎵 Musique MP3' : opt.label;
   try {
     setStatus('Préparation…');
+    if (FMT === 'mp3') return await startMp3(opt, signal);
     const vt = await Grab.resolveTrack(opt.video);
     const at = opt.audio ? await Grab.resolveTrack(opt.audio) : null;
     const totalParts = vt.segs.length + (vt.init ? 1 : 0) + (at ? at.segs.length + (at.init ? 1 : 0) : 0);
@@ -67,6 +69,27 @@ async function start(opt) {
   done();
 }
 
+// Musique : on prend seulement le son (plus rapide), puis conversion en MP3
+async function startMp3(opt, signal) {
+  const track = await Grab.resolveTrack(opt.audio || opt.video);
+  const total = track.segs.length + (track.init ? 1 : 0);
+  const t0 = Date.now();
+  setStatus('Téléchargement du son…');
+  const data = await Grab.downloadTrack(track, (d, t, b) => progress(d / total * 0.85, b, t0), signal);
+  setStatus('Conversion en MP3…');
+  try {
+    const mp3 = await Grab.toMp3(data, track.ext);
+    save(new Blob([mp3], { type: 'audio/mpeg' }), TITLE + '.mp3');
+    progress(1);
+    setStatus('Terminé ✓ ' + mb(mp3.length) + ' · MP3', 'ok');
+  } catch {
+    Grab.resetFfmpeg();
+    save(new Blob([data]), TITLE + ' (son).' + track.ext);
+    setStatus('Conversion en MP3 impossible (fichier trop lourd) : le son a été enregistré dans son format d\'origine.', 'error');
+  }
+  done();
+}
+
 function done() {
   $('cancel').classList.add('hidden');
   $('again').classList.remove('hidden');
@@ -97,9 +120,9 @@ $('qsel').onchange = () => { if (ctrl) ctrl.abort(); setTimeout(() => start(opti
     return;
   }
   try {
-    options = await Grab.analyze(SRC, KIND);
+    options = await Grab.analyze(SRC, KIND, LANG);
     if (!options.length) throw new Error('Aucune qualité trouvée.');
-    if (options.length > 1) {
+    if (options.length > 1 && FMT === 'mp4') {
       const sel = $('qsel');
       options.forEach((o, i) => sel.add(new Option(o.label, i)));
       sel.classList.remove('hidden');

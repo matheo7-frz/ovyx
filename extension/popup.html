@@ -16,6 +16,12 @@
 
   <a id="updbar" class="updbar hidden" target="_blank"></a>
   <div id="licbar" class="licbar hidden"></div>
+  <div id="prefs" class="prefs">
+    <div class="seg" id="fmt"><button data-v="mp4">🎬 Vidéo MP4</button><button data-v="mp3">🎵 Musique MP3</button></div>
+    <select id="lang" title="Langue du son">
+      <option value="fr">🇫🇷 Français</option><option value="en">🇬🇧 English</option><option value="orig">🌐 Original</option>
+    </select>
+  </div>
 
   <!-- Écran de connexion -->
   <section id="lock" class="lock hidden">
@@ -44,6 +50,7 @@
 
   <script src="config.js"></script>
   <script src="license.js"></script>
+  <script src="grab.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

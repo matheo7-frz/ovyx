@@ -27,7 +27,8 @@ QLabel#lic { padding: 6px 12px; border-radius: 12px; font-weight: 600; font-size
 QLabel#h1 { font-size: 22px; font-weight: 800; }
 QLineEdit { background: #151020; border: 1px solid #2a2238; border-radius: 10px; padding: 12px 14px; font-size: 14px; selection-background-color: #ff1e50; }
 QLineEdit:focus { border-color: #ff1e50; }
-QComboBox { background: #151020; border: 1px solid #2a2238; border-radius: 10px; padding: 11px 12px; font-size: 13px; min-width: 190px; }
+QComboBox { background: #151020; border: 1px solid #2a2238; border-radius: 10px; padding: 11px 12px; font-size: 13px; min-width: 120px; }
+QComboBox:disabled { color: #5a5070; }
 QComboBox QAbstractItemView { background: #151020; border: 1px solid #2a2238; selection-background-color: #ff1e50; }
 QPushButton { background: #ff1e50; border: 0; border-radius: 10px; padding: 12px 20px; font-weight: 700; font-size: 14px; }
 QPushButton:hover { background: #ff3d68; }
@@ -245,10 +246,24 @@ class Main(QWidget):
         lay.addLayout(row)
 
         row2 = QHBoxLayout()
+        self.fmt = QComboBox()
+        for label, val in core.FORMATS:
+            self.fmt.addItem(label, val)
+        self.fmt.setCurrentIndex(1 if self.cfg.get('fmt') == 'mp3' else 0)
+        self.fmt.currentIndexChanged.connect(self.on_fmt)
+        row2.addWidget(self.fmt)
         self.quality = QComboBox()
         for label, val in core.QUALITIES:
             self.quality.addItem(label, val)
+        self.quality.setEnabled(self.fmt.currentData() == 'mp4')
         row2.addWidget(self.quality)
+        self.lang = QComboBox()
+        for label, val in core.LANGS:
+            self.lang.addItem(label, val)
+        self.lang.setCurrentIndex([v for _, v in core.LANGS].index(self.cfg.get('lang') or 'fr'))
+        self.lang.currentIndexChanged.connect(lambda: self.cfg.set('lang', self.lang.currentData()))
+        self.lang.setToolTip('Langue du son (si le site en propose plusieurs)')
+        row2.addWidget(self.lang)
         self.folder = klass(QPushButton('📁  ' + self.cfg.get('out_dir')), 'ghost')
         self.folder.clicked.connect(self.pick_folder)
         row2.addWidget(self.folder, 1)
@@ -257,7 +272,7 @@ class Main(QWidget):
         row2.addWidget(self.go)
         lay.addLayout(row2)
 
-        hint = klass(QLabel('La vidéo entière, avec le son, dans un seul fichier MP4. Tes cookies et tes comptes ne sont jamais touchés.'), 'dim')
+        hint = klass(QLabel('La vraie vidéo entière, avec le son, dans un seul fichier. Tes cookies et tes comptes ne sont jamais touchés.'), 'dim')
         lay.addWidget(hint)
 
         scroll = QScrollArea()
@@ -308,6 +323,10 @@ class Main(QWidget):
         self.cfg.set('last_result', None)
         self.on_license({'ok': False, 'mode': 'nokey'})
 
+    def on_fmt(self):
+        self.cfg.set('fmt', self.fmt.currentData())
+        self.quality.setEnabled(self.fmt.currentData() == 'mp4')
+
     # ----- Extension gérée par l'appli -----
     def update_ext(self, show=False):
         def work():
@@ -343,6 +362,11 @@ class Main(QWidget):
             return
         if not url:
             return
+        url, f, l = core.parse_link(url)
+        if f in ('mp4', 'mp3'):
+            self.fmt.setCurrentIndex(1 if f == 'mp3' else 0)
+        if l in ('fr', 'en', 'orig'):
+            self.lang.setCurrentIndex([v for _, v in core.LANGS].index(l))
         self.showNormal(); self.raise_(); self.activateWindow()
         self.url.setText(url)
         if self.unlocked:
@@ -410,7 +434,7 @@ class Main(QWidget):
         if not u.startswith(('http://', 'https://')):
             self.url.setFocus()
             return
-        job = core.Job(u, self.quality.currentData(), self.cfg.get('out_dir'))
+        job = core.Job(u, self.quality.currentData(), self.cfg.get('out_dir'), self.fmt.currentData(), self.lang.currentData())
         card = JobCard(job)
         self.cards[id(job)] = card
         self.empty.hide()
@@ -432,7 +456,8 @@ def main():
         except Exception:
             pass
     app = QApplication(sys.argv)
-    link = core.url_from_arg(sys.argv[1]) if len(sys.argv) > 1 else ''
+    arg = sys.argv[1] if len(sys.argv) > 1 else ''
+    link = 'maj-extension' if arg.startswith('ovyx://maj-extension') else arg if (arg.startswith('ovyx:') or arg.startswith('http')) else ''
 
     # Une seule fenêtre OVYX : si elle est déjà ouverte, on lui envoie le lien et on s'arrête
     name = 'ovyx-math0235'

@@ -37,7 +37,18 @@ const Grab = (() => {
   }
 
   // ---------- HLS ----------
-  async function analyzeHls(url) {
+  // Choisit la piste son : la langue voulue, sinon celle par défaut du site
+  function pickLang(list, lang, getLang) {
+    if (!list.length) return null;
+    if (lang && lang !== 'orig') {
+      const m = list.filter(x => (getLang(x) || '').startsWith(lang) ||
+        (lang === 'fr' && /fran|french/i.test(x.name || '')) || (lang === 'en' && /engl/i.test(x.name || '')));
+      if (m.length) return m[0];
+    }
+    return null;
+  }
+
+  async function analyzeHls(url, lang) {
     const { text, url: base } = await fetchText(url);
     if (!text.includes('#EXT-X-STREAM-INF')) {
       return [{ label: 'Qualité unique', height: 0, bw: 0, video: { hls: base }, audio: null }];
@@ -50,7 +61,7 @@ const Grab = (() => {
       if (l.startsWith('#EXT-X-MEDIA:')) {
         const a = attrs(l.slice(13));
         if (a.TYPE === 'AUDIO' && a.URI) {
-          (audios[a['GROUP-ID']] ||= []).push({ uri: abs(a.URI, base), def: a.DEFAULT === 'YES', name: a.NAME || '' });
+          (audios[a['GROUP-ID']] ||= []).push({ uri: abs(a.URI, base), def: a.DEFAULT === 'YES', name: a.NAME || '', lang: (a.LANGUAGE || '').toLowerCase() });
         }
       } else if (l.startsWith('#EXT-X-STREAM-INF:')) {
         const a = attrs(l.slice(18));
@@ -72,7 +83,7 @@ const Grab = (() => {
       .sort((a, b) => (b.height - a.height) || (b.bw - a.bw))
       .map(v => {
         const group = v.audio && audios[v.audio];
-        const au = group ? (group.find(x => x.def) || group[0]) : null;
+        const au = group ? (pickLang(group, lang, x => x.lang) || group.find(x => x.def) || group[0]) : null;
         return {
           label: v.height ? qualityName(v.height) : Math.round(v.bw / 1000) + ' kb/s',
           height: v.height, bw: v.bw,
@@ -199,7 +210,7 @@ const Grab = (() => {
     return [a, b];
   }
 
-  async function analyzeDash(url) {
+  async function analyzeDash(url, lang) {
     const { text, url: mpdUrl } = await fetchText(url);
     const doc = new DOMParser().parseFromString(text, 'application/xml');
     const mpd = doc.documentElement;
@@ -231,7 +242,8 @@ const Grab = (() => {
           id: repEl.getAttribute('id'), bw: +repEl.getAttribute('bandwidth') || 0,
           height: +(repEl.getAttribute('height') || as.getAttribute('height') || 0),
           width: +(repEl.getAttribute('width') || as.getAttribute('width') || 0),
-          ext: /webm/.test(mime) ? 'webm' : 'mp4'
+          ext: /webm/.test(mime) ? 'webm' : 'mp4',
+          lang: (as.getAttribute('lang') || repEl.getAttribute('lang') || '').toLowerCase()
         };
         const base = baseOf(repEl, asBase);
         rep.track = { ...dashSegments(as, repEl, rep, base, pDur), ext: rep.ext };
@@ -240,7 +252,8 @@ const Grab = (() => {
       }
     }
     audios.sort((a, b) => b.bw - a.bw);
-    const audio = audios[0] ? audios[0].track : null;
+    const chosen = pickLang(audios, lang, x => x.lang) || audios[0];
+    const audio = chosen ? chosen.track : null;
     if (!videos.length && audio) return [{ label: 'Audio', height: 0, bw: audios[0].bw, video: audio, audio: null }];
 
     const best = {};
@@ -258,8 +271,24 @@ const Grab = (() => {
     return h + 'p' + tag;
   }
 
-  async function analyze(url, kind) {
-    return kind === 'dash' ? analyzeDash(url) : analyzeHls(url);
+  async function analyze(url, kind, lang) {
+    if (kind === 'file') return [{ label: 'Fichier', height: 0, bw: 0, video: { init: null, segs: [{ url }], ext: extOf(url, 'mp4') }, audio: null }];
+    return kind === 'dash' ? analyzeDash(url, lang) : analyzeHls(url, lang);
+  }
+
+  // Durée d'un flux (en secondes) pour reconnaître la vraie vidéo d'une bande-annonce
+  async function duration(url, kind) {
+    try {
+      const { text, url: base } = await fetchText(url);
+      if (kind === 'dash') return isoDur((text.match(/mediaPresentationDuration="([^"]+)"/) || [])[1]);
+      let t = text;
+      if (t.includes('#EXT-X-STREAM-INF')) {
+        const first = t.split(/\r?\n/).find(l => l.trim() && !l.startsWith('#'));
+        if (!first) return 0;
+        t = (await fetchText(abs(first.trim(), base))).text;
+      }
+      return [...t.matchAll(/#EXTINF:([\d.]+)/g)].reduce((s, m) => s + parseFloat(m[1]), 0);
+    } catch { return 0; }
   }
 
   async function resolveTrack(t) {
@@ -360,5 +389,17 @@ const Grab = (() => {
     }
   }
 
-  return { analyze, resolveTrack, downloadTrack, mux, resetFfmpeg, DrmError };
+  // Convertit le son en MP3 (qualité max)
+  async function toMp3(data, ext) {
+    const f = await ffmpeg();
+    const inp = 'in.' + (ext || 'mp4');
+    await f.writeFile(inp, data);
+    try {
+      return await run(f, ['-i', inp, '-vn', '-c:a', 'libmp3lame', '-q:a', '0', 'out.mp3'], 'out.mp3');
+    } finally {
+      for (const n of [inp, 'out.mp3']) { try { await f.deleteFile(n); } catch {} }
+    }
+  }
+
+  return { analyze, duration, resolveTrack, downloadTrack, mux, toMp3, resetFfmpeg, DrmError };
 })();

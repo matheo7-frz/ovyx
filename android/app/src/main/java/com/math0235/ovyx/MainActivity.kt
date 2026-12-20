@@ -21,8 +21,10 @@ import kotlin.concurrent.thread
 class MainActivity : AppCompatActivity() {
     private val qualities = listOf(
         "Meilleure qualité (jusqu'à 4K)" to "best", "2160p · 4K" to "2160", "1440p · 2K" to "1440",
-        "1080p · Full HD" to "1080", "720p · HD" to "720", "480p" to "480", "Son seulement (MP3)" to "mp3"
+        "1080p · Full HD" to "1080", "720p · HD" to "720", "480p" to "480"
     )
+    private val formats = listOf("🎬 Vidéo (MP4)" to "mp4", "🎵 Musique (MP3)" to "mp3")
+    private val langs = listOf("🇫🇷 Français" to "fr", "🇬🇧 English" to "en", "🌐 Original" to "orig")
     private val cards = mutableMapOf<String, View>()
     private var unlocked = false
     private lateinit var url: EditText
@@ -35,13 +37,30 @@ class MainActivity : AppCompatActivity() {
             Html.fromHtml("OV<font color='#FF1E50'>YX</font>", Html.FROM_HTML_MODE_LEGACY)
         url = findViewById(R.id.url)
 
-        val sp = findViewById<Spinner>(R.id.quality)
-        sp.adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, qualities.map { it.first }) {
-            override fun getView(p: Int, v: View?, parent: android.view.ViewGroup) =
-                super.getView(p, v, parent).also { (it as TextView).setTextColor(Color.WHITE); it.setPadding(24, 0, 0, 0) }
-            override fun getDropDownView(p: Int, v: View?, parent: android.view.ViewGroup) =
-                super.getDropDownView(p, v, parent).also { (it as TextView).setTextColor(Color.WHITE) }
+        val prefs = getSharedPreferences("ovyx", MODE_PRIVATE)
+        fun setup(id: Int, items: List<Pair<String, String>>, key: String?): Spinner {
+            val sp = findViewById<Spinner>(id)
+            sp.adapter = object : ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, items.map { it.first }) {
+                override fun getView(p: Int, v: View?, parent: android.view.ViewGroup) =
+                    super.getView(p, v, parent).also { (it as TextView).setTextColor(Color.WHITE); it.setPadding(24, 0, 0, 0) }
+                override fun getDropDownView(p: Int, v: View?, parent: android.view.ViewGroup) =
+                    super.getDropDownView(p, v, parent).also { (it as TextView).setTextColor(Color.WHITE) }
+            }
+            if (key != null) {
+                sp.setSelection(items.indexOfFirst { it.second == prefs.getString(key, items[0].second) }.coerceAtLeast(0))
+                sp.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                    override fun onItemSelected(a: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                        prefs.edit().putString(key, items[pos].second).apply()
+                        if (key == "fmt") findViewById<Spinner>(R.id.quality).isEnabled = items[pos].second == "mp4"
+                    }
+                    override fun onNothingSelected(a: AdapterView<*>?) {}
+                }
+            }
+            return sp
         }
+        setup(R.id.quality, qualities, null)
+        setup(R.id.format, formats, "fmt")
+        setup(R.id.lang, langs, "lang")
 
         val site = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(License.SITE + "/compte.html"))) }
         findViewById<Button>(R.id.btnSite).setOnClickListener { site() }
@@ -145,7 +164,10 @@ class MainActivity : AppCompatActivity() {
         val u = url.text.toString().trim()
         if (!u.startsWith("http")) { Toast.makeText(this, "Colle un lien de vidéo", Toast.LENGTH_SHORT).show(); return }
         val q = qualities[findViewById<Spinner>(R.id.quality).selectedItemPosition].second
-        val i = Intent(this, DownloadService::class.java).putExtra("url", u).putExtra("quality", q)
+        val f = formats[findViewById<Spinner>(R.id.format).selectedItemPosition].second
+        val l = langs[findViewById<Spinner>(R.id.lang).selectedItemPosition].second
+        val i = Intent(this, DownloadService::class.java).putExtra("url", u)
+            .putExtra("quality", if (f == "mp3") "mp3" else q).putExtra("lang", l)
         ContextCompat.startForegroundService(this, i)
         url.setText("")
     }

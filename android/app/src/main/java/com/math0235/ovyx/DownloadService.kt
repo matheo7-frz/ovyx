@@ -40,7 +40,8 @@ class DownloadService : Service() {
         }
         val url = intent?.getStringExtra("url") ?: return START_NOT_STICKY
         val quality = intent.getStringExtra("quality") ?: "best"
-        val job = Job(UUID.randomUUID().toString(), url, quality)
+        val lang = intent.getStringExtra("lang") ?: "fr"
+        val job = Job(UUID.randomUUID().toString(), url, quality, lang)
         Jobs.list.add(0, job)
         Jobs.update(job)
         running.incrementAndGet()
@@ -67,10 +68,14 @@ class DownloadService : Service() {
         ServiceCompat.startForeground(this, 1, notif(job), type)
     }
 
-    private fun format(q: String) = when (q) {
-        "best" -> "bv*+ba/b"
-        "mp3" -> "ba/b"
-        else -> "bv*[height<=$q]+ba/b[height<=$q]/bv*+ba/b"
+    // Langue du son : d'abord celle choisie, sinon le son par défaut du site
+    private fun format(q: String, lang: String): String {
+        val la = if (lang == "orig") "" else "[language^=$lang]"
+        return when (q) {
+            "best" -> if (la.isEmpty()) "bv*+ba/b" else "bv*+ba$la/bv*+ba/b"
+            "mp3" -> if (la.isEmpty()) "ba/b" else "ba$la/ba/b"
+            else -> (if (la.isEmpty()) "" else "bv*[height<=$q]+ba$la/") + "bv*[height<=$q]+ba/b[height<=$q]/bv*+ba/b"
+        }
     }
 
     private fun run(job: Job) {
@@ -81,7 +86,7 @@ class DownloadService : Service() {
             job.state = "run"; job.status = "Analyse du lien…"; Jobs.update(job)
 
             val req = YoutubeDLRequest(job.url)
-            req.addOption("-f", format(job.quality))
+            req.addOption("-f", format(job.quality, job.lang))
             req.addOption("-o", tmp.absolutePath + "/%(title).120B.%(ext)s")
             req.addOption("--no-playlist")
             req.addOption("--concurrent-fragments", "8")
