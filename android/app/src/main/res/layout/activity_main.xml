@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="18dp" android:background="@color/bg">
+
+    <!-- En-tête -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical">
+        <ImageView android:layout_width="40dp" android:layout_height="40dp" android:src="@drawable/logo" />
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:orientation="vertical" android:layout_marginStart="10dp">
+            <TextView android:id="@+id/brand" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="22sp" android:textStyle="bold" android:textColor="@color/txt" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="fait par math_0235" android:textSize="11sp" android:textColor="@color/dim" />
+        </LinearLayout>
+        <TextView android:id="@+id/update" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textStyle="bold" android:padding="8dp" android:visibility="gone"
+            android:background="@drawable/btn_ghost" android:textColor="@color/cyan" android:layout_marginEnd="6dp" />
+        <TextView android:id="@+id/lic" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textSize="12sp" android:textStyle="bold" android:padding="6dp" />
+    </LinearLayout>
+
+    <!-- Écran de la clé -->
+    <LinearLayout android:id="@+id/lock" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:gravity="center" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:background="@drawable/card" android:padding="24dp">
+            <TextView android:id="@+id/lockTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Active ton accès" android:textSize="20sp" android:textStyle="bold" android:gravity="center"
+                android:textColor="@color/txt" />
+            <TextView android:id="@+id/lockText" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:gravity="center" android:textColor="@color/dim" android:textSize="13sp"
+                android:text="Crée ton compte avec Discord sur le site : tu as 1 mois gratuit. Copie ensuite ta clé d'accès ici." />
+            <Button android:id="@+id/btnSite" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:background="@drawable/btn_discord" android:textColor="#FFFFFF"
+                android:textAllCaps="false" android:textStyle="bold" android:text="Créer mon compte avec Discord" />
+            <EditText android:id="@+id/keyInput" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="12dp" android:background="@drawable/input" android:padding="12dp"
+                android:gravity="center" android:hint="OVYX-XXXX-XXXX-XXXX" android:textColorHint="@color/dim"
+                android:textColor="@color/txt" android:inputType="textCapCharacters|textNoSuggestions" android:singleLine="true"
+                android:fontFamily="monospace" />
+            <Button android:id="@+id/btnActivate" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="10dp" android:background="@drawable/btn_red" android:textColor="#FFFFFF"
+                android:textAllCaps="false" android:textStyle="bold" android:text="Activer" />
+            <TextView android:id="@+id/keyMsg" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" android:gravity="center" android:textColor="@color/red" android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Écran principal -->
+    <LinearLayout android:id="@+id/main" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical" android:layout_marginTop="16dp" android:visibility="gone">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <EditText android:id="@+id/url" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                android:background="@drawable/input" android:padding="12dp" android:hint="Colle le lien de la vidéo"
+                android:textColorHint="@color/dim" android:textColor="@color/txt" android:singleLine="true"
+                android:inputType="textUri" android:imeOptions="actionGo" />
+            <Button android:id="@+id/btnPaste" android:layout_width="wrap_content" android:layout_height="match_parent"
+                android:layout_marginStart="8dp" android:background="@drawable/btn_ghost" android:textColor="@color/txt"
+                android:textAllCaps="false" android:text="Coller" android:minWidth="0dp" android:paddingHorizontal="14dp" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:layout_marginTop="10dp">
+            <Spinner android:id="@+id/quality" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
+                android:background="@drawable/input" android:popupBackground="@color/card" />
+            <Button android:id="@+id/btnGo" android:layout_width="wrap_content" android:layout_height="48dp"
+                android:layout_marginStart="8dp" android:background="@drawable/btn_red" android:textColor="#FFFFFF"
+                android:textAllCaps="false" android:textStyle="bold" android:text="Télécharger" android:paddingHorizontal="18dp" />
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:textColor="@color/dim" android:textSize="12sp"
+            android:text="Vidéo entière + son dans un MP4, enregistrée dans Téléchargements/OVYX. Astuce : « Partager » une vidéo vers OVYX depuis YouTube, TikTok, Instagram…" />
+        <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="12dp">
+            <LinearLayout android:id="@+id/jobs" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView android:id="@+id/empty" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center" android:padding="40dp" android:textColor="@color/dim"
+                    android:text="🎬\n\nAucun téléchargement pour l'instant." />
+            </LinearLayout>
+        </ScrollView>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+            <TextView android:id="@+id/account" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:padding="8dp" android:text="Mon compte" android:textColor="@color/dim" android:textSize="12sp" />
+            <TextView android:id="@+id/changeKey" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:padding="8dp" android:text="Changer de clé" android:textColor="@color/dim" android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

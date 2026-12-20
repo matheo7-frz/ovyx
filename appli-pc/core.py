@@ -1,0 +1,291 @@
+"""OVYX — partie « moteur » de l'appli PC : clé d'accès et téléchargements.
+Fait par math_0235. Ne lit, ne modifie et ne supprime jamais les cookies du navigateur."""
+import json
+import os
+import shutil
+import sys
+import threading
+import time
+import urllib.request
+import uuid
+
+import yt_dlp
+
+APP_NAME = 'OVYX'
+VERSION = '1.0.0'
+API = 'https://VOTRE-PROJET.supabase.co/functions/v1/license'
+SITE = 'https://ovyx.vercel.app'
+OFFLINE_GRACE = 3 * 86400
+GITHUB_REPO = 'matheo7-frz/ovyx'
+
+QUALITIES = [
+    ('Meilleure qualité (jusqu\'à 4K)', 'best'),
+    ('2160p · 4K', 2160), ('1440p · 2K', 1440), ('1080p · Full HD', 1080),
+    ('720p · HD', 720), ('480p', 480), ('Son seulement (MP3)', 'mp3'),
+]
+
+
+# ---------- Réglages ----------
+def data_dir():
+    if sys.platform == 'win32':
+        base = os.environ.get('APPDATA') or os.path.expanduser('~')
+        d = os.path.join(base, APP_NAME)
+    else:
+        d = os.path.join(os.path.expanduser('~'), '.config', 'ovyx')
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def default_out_dir():
+    d = os.path.join(os.path.expanduser('~'), 'Downloads', APP_NAME)
+    return d
+
+
+class Config:
+    def __init__(self):
+        self.path = os.path.join(data_dir(), 'config.json')
+        try:
+            with open(self.path, encoding='utf-8') as f:
+                self.d = json.load(f)
+        except Exception:
+            self.d = {}
+        self.d.setdefault('install_id', str(uuid.uuid4()))
+        self.d.setdefault('out_dir', default_out_dir())
+        self.save()
+
+    def get(self, k, default=None):
+        return self.d.get(k, default)
+
+    def set(self, k, v):
+        self.d[k] = v
+        self.save()
+
+    def save(self):
+        tmp = self.path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as f:
+            json.dump(self.d, f, indent=2)
+        os.replace(tmp, self.path)
+
+
+# ---------- Clé d'accès ----------
+def _call_api(key, install_id):
+    body = json.dumps({'action': 'check', 'key': key, 'install_id': install_id, 'product': 'pc'}).encode()
+    req = urllib.request.Request(API, data=body, headers={'Content-Type': 'application/json'}, method='POST')
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read().decode())
+
+
+def _to_result(r):
+    if r.get('valid'):
+        try:
+            from datetime import datetime
+            exp = datetime.fromisoformat(r['expires_at'].replace('Z', '+00:00')).timestamp()
+            days = max(0, int((exp - time.time()) // 86400) + 1)
+        except Exception:
+            days = 0
+        return {'ok': True, 'mode': 'pro' if r.get('plan') == 'pro' else 'trial', 'days': days, 'name': r.get('name')}
+    return {'ok': False, 'mode': 'expired' if r.get('error') == 'expired' else 'nokey',
+            'error': r.get('message') or 'Clé invalide.'}
+
+
+def license_status(cfg, key=None):
+    """Vérifie la clé (enregistrée ou nouvelle). Renvoie un dict {ok, mode, days, name, error}."""
+    key = (key or cfg.get('key') or '').strip().upper()
+    if not key:
+        return {'ok': False, 'mode': 'nokey'}
+    try:
+        res = _to_result(_call_api(key, cfg.get('install_id')))
+    except Exception:
+        last = cfg.get('last_result')
+        if last and last.get('ok') and time.time() - cfg.get('last_ok', 0) < OFFLINE_GRACE and key == cfg.get('key'):
+            return last
+        return {'ok': False, 'mode': 'offline', 'error': 'Impossible de joindre le serveur OVYX.'}
+    if res['mode'] != 'nokey':
+        cfg.set('key', key)
+        cfg.set('last_result', res)
+        if res['ok']:
+            cfg.set('last_ok', time.time())
+    return res
+
+
+# ---------- Téléchargement ----------
+def ffmpeg_dir():
+    base = getattr(sys, '_MEIPASS', None)
+    if base:
+        for name in ('ffmpeg.exe', 'ffmpeg'):
+            if os.path.exists(os.path.join(base, name)):
+                return base
+    found = shutil.which('ffmpeg')
+    return os.path.dirname(found) if found else None
+
+
+class Job:
+    def __init__(self, url, quality, out_dir):
+        self.url = url
+        self.quality = quality
+        self.out_dir = out_dir
+        self.title = url
+        self.status = 'En attente…'
+        self.progress = 0.0
+        self.speed = ''
+        self.state = 'wait'      # wait, run, done, error, cancel
+        self.file = None
+        self.cancelled = False
+        self.stream_no = 0
+
+
+class Cancelled(Exception):
+    pass
+
+
+def _fmt_size(b):
+    if not b:
+        return ''
+    for unit, div in (('Go', 1 << 30), ('Mo', 1 << 20), ('Ko', 1 << 10)):
+        if b >= div:
+            return f'{b / div:.1f} {unit}'
+    return f'{b} o'
+
+
+def build_options(job, hook, pp_hook):
+    q = job.quality
+    opts = {
+        'outtmpl': os.path.join(job.out_dir, '%(title).150B%(height& [{}p]|)s.%(ext)s'),
+        'merge_output_format': 'mp4',
+        'noplaylist': True,
+        'concurrent_fragment_downloads': 8,
+        'retries': 10,
+        'fragment_retries': 10,
+        'windowsfilenames': True,
+        'quiet': True,
+        'no_warnings': True,
+        'noprogress': True,
+        'progress_hooks': [hook],
+        'postprocessor_hooks': [pp_hook],
+        # Préfère le son AAC quand c'est possible : le MP4 se lit partout
+        'format_sort': ['res', 'fps', 'acodec:aac'],
+    }
+    ff = ffmpeg_dir()
+    if ff:
+        opts['ffmpeg_location'] = ff
+    if q == 'best':
+        opts['format'] = 'bv*+ba/b'
+    elif q == 'mp3':
+        opts['format'] = 'ba/b'
+        opts['outtmpl'] = os.path.join(job.out_dir, '%(title).150B.%(ext)s')
+        opts['postprocessors'] = [{'key': 'FFmpegExtractAudio', 'preferredcodec': 'mp3', 'preferredquality': '320'}]
+        opts.pop('merge_output_format')
+    else:
+        h = int(q)
+        opts['format'] = f'bv*[height<={h}]+ba/b[height<={h}]/bv*+ba/b'
+    return opts
+
+
+def fix_unknown_audio(info):
+    """Quand un flux HLS/DASH ne dit pas ses codecs mais qu'une piste son séparée existe,
+    l'image ne contient pas le son : on le précise pour que le son soit bien ajouté."""
+    fmts = info.get('formats') or []
+    has_audio_only = any(f.get('vcodec') == 'none' and f.get('acodec') != 'none' for f in fmts)
+    if not has_audio_only:
+        return
+    for f in fmts:
+        if f.get('vcodec') not in (None, 'none') or (f.get('height') and f.get('vcodec') != 'none'):
+            if f.get('acodec') in (None, 'unknown') and str(f.get('protocol', '')).startswith(('m3u8', 'http_dash', 'dash')):
+                f['acodec'] = 'none'
+
+
+def run_job(job, on_update):
+    """Télécharge la vidéo entière avec le son. on_update(job) est appelé à chaque changement."""
+    os.makedirs(job.out_dir, exist_ok=True)
+    job.state = 'run'
+    job.status = 'Analyse du lien…'
+    on_update(job)
+    seen = set()
+    last = [0.0]
+
+    def hook(d):
+        if job.cancelled:
+            raise Cancelled()
+        fname = d.get('filename') or ''
+        if fname not in seen:
+            seen.add(fname)
+            job.stream_no = len(seen)
+        if d['status'] == 'downloading':
+            total = d.get('total_bytes') or d.get('total_bytes_estimate') or 0
+            done = d.get('downloaded_bytes') or 0
+            frac = done / total if total else 0
+            part = 'Image' if job.stream_no == 1 and job.quality != 'mp3' else 'Son' if job.stream_no == 2 else 'Téléchargement'
+            job.progress = min(frac, 1.0)
+            job.speed = (_fmt_size(d.get('speed')) + '/s') if d.get('speed') else ''
+            job.status = f'{part} : {frac * 100:.0f} %  ·  {_fmt_size(done)}' + (f' / {_fmt_size(total)}' if total else '')
+            if time.time() - last[0] > 0.2:
+                last[0] = time.time()
+                on_update(job)
+
+    def pp_hook(d):
+        if d['status'] == 'started':
+            name = d.get('postprocessor', '')
+            job.status = 'Assemblage de l\'image et du son…' if 'Merger' in name else 'Finalisation…'
+            job.progress = 1.0
+            on_update(job)
+
+    try:
+        with yt_dlp.YoutubeDL(build_options(job, hook, pp_hook)) as ydl:
+            info = ydl.extract_info(job.url, download=False)
+            if info.get('_type') == 'playlist' and info.get('entries'):
+                info = next(e for e in info['entries'] if e)
+            job.title = info.get('title') or job.url
+            fix_unknown_audio(info)
+            job.status = 'Démarrage…'
+            on_update(job)
+            info = ydl.process_ie_result(info, download=True)
+            req = (info.get('requested_downloads') or [{}])[0]
+            job.file = req.get('filepath') or ydl.prepare_filename(info)
+        job.state = 'done'
+        job.progress = 1.0
+        size = os.path.getsize(job.file) if job.file and os.path.exists(job.file) else 0
+        job.status = 'Terminé ✓  ' + _fmt_size(size)
+        job.speed = ''
+    except Cancelled:
+        job.state = 'cancel'
+        job.status = 'Annulé'
+    except Exception as e:
+        job.state = 'error'
+        msg = str(e)
+        if 'DRM' in msg or 'drm' in msg:
+            msg = 'Cette vidéo est protégée par DRM : elle ne peut pas être téléchargée.'
+        elif 'Unsupported URL' in msg:
+            msg = 'Aucune vidéo trouvée à ce lien.'
+        job.status = 'Erreur : ' + msg.replace('ERROR: ', '')[:180]
+    on_update(job)
+
+
+def start_job(job, on_update):
+    t = threading.Thread(target=run_job, args=(job, on_update), daemon=True)
+    t.start()
+    return t
+
+
+# ---------- Mises à jour (GitHub Releases) ----------
+def _ver(t):
+    try:
+        return tuple(int(x) for x in t.lstrip('vV').split('.')[:3])
+    except Exception:
+        return (0,)
+
+
+def check_update():
+    """Renvoie {'version', 'url'} si une version plus récente est sur GitHub, sinon None."""
+    try:
+        req = urllib.request.Request(f'https://api.github.com/repos/{GITHUB_REPO}/releases/latest',
+                                     headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'OVYX'})
+        with urllib.request.urlopen(req, timeout=8) as r:
+            rel = json.loads(r.read().decode())
+        tag = rel.get('tag_name', '')
+        if _ver(tag) <= _ver(VERSION):
+            return None
+        want = 'OVYX-Windows.exe' if sys.platform == 'win32' else 'OVYX-Linux'
+        url = next((a['browser_download_url'] for a in rel.get('assets', []) if a.get('name') == want), rel.get('html_url'))
+        return {'version': tag.lstrip('vV'), 'url': url}
+    except Exception:
+        return None

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon compte — OVYX</title>
+<link rel="icon" href="img/favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <a href="index.html" class="logo"><img src="img/logo.png" alt="">OV<b>YX</b></a>
+    <div class="links"><a href="index.html#prix">Prix</a><a href="index.html#telecharger">Télécharger</a><a href="index.html#faq">FAQ</a></div>
+  </div>
+</nav>
+
+<main class="acc">
+  <!-- Pas connecté -->
+  <div class="box" id="login">
+    <h1>Bienvenue sur OVYX</h1>
+    <p>Connecte-toi avec Discord pour créer ton compte. Ton <b>mois gratuit</b> commence tout de suite, sans carte bancaire.</p>
+    <button class="btn discord" id="btnDiscord" style="width:100%">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.3 18.3 0 0 0-5.5 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.8 19.8 0 0 0 6-3c.5-5.2-.8-9.7-3.6-13.7ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>
+      Continuer avec Discord
+    </button>
+    <p class="hint" style="margin-top:16px">Un seul mois gratuit par compte Discord.</p>
+  </div>
+
+  <!-- Connecté -->
+  <div class="box hidden" id="dash">
+    <div class="user"><img id="avatar" alt=""><div><b id="uname"></b><span>Compte Discord</span></div></div>
+    <div class="status" id="status"></div>
+    <div class="keybox"><small>Ta clé d'accès</small><code id="key">…</code></div>
+    <div class="row">
+      <button class="btn" id="copy">Copier la clé</button>
+      <button class="btn ghost" id="regen">Nouvelle clé</button>
+    </div>
+    <p class="hint" style="margin-bottom:24px">Colle cette clé dans l'extension, l'appli PC ou l'APK. Jusqu'à 5 appareils.</p>
+
+    <div id="abonnement">
+      <div class="row" id="buy">
+        <a class="btn ghost" id="buyM">4,99 € / mois</a>
+        <a class="btn" id="buyY">29,99 € / an</a>
+      </div>
+      <div class="row hidden" id="manage"><a class="btn ghost" id="portal" target="_blank">Gérer mon abonnement</a></div>
+    </div>
+    <div class="row"><a href="index.html#telecharger" class="btn ghost">Télécharger OVYX</a><button class="btn ghost" id="logout">Se déconnecter</button></div>
+  </div>
+</main>
+
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb = supabase.createClient(OVYX.SUPABASE_URL, OVYX.SUPABASE_KEY);
+const $ = id => document.getElementById(id);
+const PAID = ['active', 'on_trial', 'cancelled', 'past_due'];
+const date = d => new Date(d).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' });
+
+$('btnDiscord').onclick = () => sb.auth.signInWithOAuth({
+  provider: 'discord',
+  options: { redirectTo: location.origin + location.pathname, scopes: 'identify email' }
+});
+$('logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+
+async function load() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return;
+  $('login').classList.add('hidden');
+  $('dash').classList.remove('hidden');
+
+  // Le profil est créé à la connexion : on réessaie quelques fois si besoin
+  let p = null;
+  for (let i = 0; i < 5 && !p; i++) {
+    const r = await sb.from('profiles').select('*').eq('id', session.user.id).maybeSingle();
+    p = r.data;
+    if (!p) await new Promise(r => setTimeout(r, 800));
+  }
+  if (!p) { $('status').textContent = 'Profil introuvable, recharge la page.'; $('status').className = 'status off'; return; }
+
+  $('uname').textContent = p.discord_name || 'Utilisateur';
+  if (p.avatar_url) $('avatar').src = p.avatar_url; else $('avatar').classList.add('hidden');
+  $('key').textContent = p.access_key;
+
+  const now = Date.now();
+  const paid = p.sub_ends && new Date(p.sub_ends) > now && PAID.includes(p.sub_status);
+  const trial = new Date(p.trial_end) > now;
+  const st = $('status');
+  if (paid) {
+    st.className = 'status pro';
+    st.textContent = (p.sub_status === 'cancelled' ? '⭐ Premium jusqu\'au ' : '⭐ Premium actif · renouvellement le ') + date(p.sub_ends);
+    $('buy').classList.add('hidden');
+    $('manage').classList.remove('hidden');
+  } else if (trial) {
+    const left = Math.ceil((new Date(p.trial_end) - now) / 86400000);
+    st.className = 'status trial';
+    st.textContent = `🎁 Essai gratuit : encore ${left} jour${left > 1 ? 's' : ''} (jusqu'au ${date(p.trial_end)})`;
+  } else {
+    st.className = 'status off';
+    st.textContent = '⛔ Ton accès est terminé. Abonne-toi pour continuer.';
+  }
+
+  const q = `?checkout[custom][user_id]=${encodeURIComponent(p.id)}` + (p.email ? `&checkout[email]=${encodeURIComponent(p.email)}` : '');
+  $('buyM').href = OVYX.CHECKOUT_MENSUEL + q;
+  $('buyY').href = OVYX.CHECKOUT_ANNUEL + q;
+  $('portal').href = OVYX.PORTAIL_CLIENT;
+
+  $('copy').onclick = async () => { await navigator.clipboard.writeText(p.access_key); $('copy').textContent = 'Copiée ✓'; setTimeout(() => $('copy').textContent = 'Copier la clé', 1500); };
+  $('regen').onclick = async () => {
+    if (!confirm('Créer une nouvelle clé ? Tous tes appareils devront entrer la nouvelle clé.')) return;
+    const { data, error } = await sb.rpc('regen_key');
+    if (!error) { p.access_key = data; $('key').textContent = data; }
+  };
+}
+
+sb.auth.onAuthStateChange(() => load());
+load();
+</script>
+</body>
+</html>

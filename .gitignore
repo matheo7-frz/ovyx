@@ -1,0 +1,10 @@
+appli-pc/build/
+appli-pc/dist/
+appli-pc/build_bin/
+appli-pc/*.spec
+appli-pc/__pycache__/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks

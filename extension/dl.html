@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Téléchargement…</title>
+<link rel="icon" href="icons/icon32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+  <div class="panel">
+    <header>
+      <img src="icons/icon48.png" alt="">
+      <div class="brand">
+        <h1>OV<span>YX</span></h1>
+        <small>fait par math_0235</small>
+      </div>
+    </header>
+    <h2 id="title"></h2>
+    <div class="row qrow">
+      <span id="quality" class="pill">Qualité…</span>
+      <select id="qsel" class="hidden" title="Changer la qualité"></select>
+    </div>
+    <div id="status">Lecture de la vidéo…</div>
+    <div class="bar"><div id="fill"></div></div>
+    <div id="stats"><span id="pct">0 %</span><span id="mb"></span><span id="speed"></span></div>
+    <div class="row">
+      <button id="cancel" class="ghost">Annuler</button>
+      <button id="again" class="hidden">Télécharger à nouveau</button>
+    </div>
+    <p class="note">Garde cet onglet ouvert jusqu'à la fin. Tes cookies et tes connexions aux sites ne sont jamais touchés.</p>
+  </div>
+  <script src="config.js"></script>
+  <script src="license.js"></script>
+  <script src="lib/ffmpeg.js"></script>
+  <script src="grab.js"></script>
+  <script src="dl.js"></script>
+</body>
+</html>

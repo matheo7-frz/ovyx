@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#0B0812</color>
+    <color name="card">#151020</color>
+    <color name="line">#2A2238</color>
+    <color name="red">#FF1E50</color>
+    <color name="cyan">#00E6FF</color>
+    <color name="txt">#F2EEFA</color>
+    <color name="dim">#9A8FB0</color>
+    <color name="discord">#5865F2</color>
+    <color name="green">#3DFFA0</color>
+</resources>

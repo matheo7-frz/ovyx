@@ -1,0 +1,92 @@
+name: Construire OVYX
+
+on:
+  push:
+    tags: ['v*']          # ex. : git tag v1.0.0 && git push --tags  → publie une version
+  workflow_dispatch:       # bouton « Run workflow » sur GitHub (construit sans publier)
+
+permissions:
+  contents: write
+
+jobs:
+  extension:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd extension && zip -r ../OVYX-extension.zip . -x '*.DS_Store'
+      - uses: actions/upload-artifact@v4
+        with: { name: extension, path: OVYX-extension.zip }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Installer
+        run: pip install -U yt-dlp PySide6-Essentials pyinstaller imageio-ffmpeg
+      - name: Copier ffmpeg
+        working-directory: appli-pc
+        run: python -c "import imageio_ffmpeg, shutil, os; os.makedirs('build_bin', exist_ok=True); shutil.copy(imageio_ffmpeg.get_ffmpeg_exe(), 'build_bin/ffmpeg.exe')"
+      - name: Construire le .exe
+        working-directory: appli-pc
+        run: pyinstaller --noconfirm --onefile --windowed --name OVYX-Windows --icon assets/logo.ico --add-data "assets:assets" --add-binary "build_bin/ffmpeg.exe:." --collect-submodules yt_dlp --exclude-module tkinter app.py
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: appli-pc/dist/OVYX-Windows.exe }
+
+  linux:
+    runs-on: ubuntu-22.04     # ancien Ubuntu = marche sur plus de distributions
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Installer
+        run: |
+          sudo apt-get update && sudo apt-get install -y libxcb-cursor0 libegl1
+          pip install -U yt-dlp PySide6-Essentials pyinstaller imageio-ffmpeg
+      - name: Copier ffmpeg
+        working-directory: appli-pc
+        run: python -c "import imageio_ffmpeg, shutil, os; os.makedirs('build_bin', exist_ok=True); shutil.copy(imageio_ffmpeg.get_ffmpeg_exe(), 'build_bin/ffmpeg'); os.chmod('build_bin/ffmpeg', 0o755)"
+      - name: Construire
+        working-directory: appli-pc
+        run: pyinstaller --noconfirm --onefile --windowed --name OVYX-Linux --add-data "assets:assets" --add-binary "build_bin/ffmpeg:." --collect-submodules yt_dlp --exclude-module tkinter app.py
+      - uses: actions/upload-artifact@v4
+        with: { name: linux, path: appli-pc/dist/OVYX-Linux }
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      KS: ${{ secrets.OVYX_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.11.1' }
+      - name: Clé de signature (si elle est dans les secrets)
+        if: env.KS != ''
+        run: |
+          echo "$KS" | base64 -d > $RUNNER_TEMP/ovyx.jks
+          echo "OVYX_KEYSTORE=$RUNNER_TEMP/ovyx.jks" >> $GITHUB_ENV
+      - name: Construire l'APK
+        working-directory: android
+        env:
+          OVYX_KEYSTORE_PASSWORD: ${{ secrets.OVYX_KEYSTORE_PASSWORD }}
+          OVYX_KEY_ALIAS: ${{ secrets.OVYX_KEY_ALIAS }}
+          OVYX_KEY_PASSWORD: ${{ secrets.OVYX_KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
+      - run: cp android/app/build/outputs/apk/release/app-release.apk OVYX-Android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: OVYX-Android.apk }
+
+  publier:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [extension, windows, linux, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: OVYX ${{ github.ref_name }}
+          files: out/*

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="popup">
+  <header>
+    <img src="icons/icon48.png" alt="">
+    <div class="brand">
+      <h1 id="appname">OV<span>YX</span></h1>
+      <small>fait par math_0235</small>
+    </div>
+    <button id="clear" class="ghost" title="Vider la liste">Vider</button>
+  </header>
+
+  <a id="updbar" class="updbar hidden" target="_blank"></a>
+  <div id="licbar" class="licbar hidden"></div>
+
+  <!-- Écran de connexion -->
+  <section id="lock" class="lock hidden">
+    <div class="big">🔑</div>
+    <h3 id="lockTitle">Active ton accès</h3>
+    <p id="lockText">Crée ton compte avec Discord sur le site : tu as <b>1 mois gratuit</b>. Copie ensuite ta clé d'accès ici.</p>
+    <button id="openSite" class="discord">Créer mon compte avec Discord</button>
+    <input id="keyInput" placeholder="Colle ta clé d'accès (OVYX-XXXX-XXXX-XXXX)" spellcheck="false">
+    <button id="activate">Activer</button>
+    <small id="keyMsg" class="error"></small>
+  </section>
+
+  <main id="list"></main>
+  <div id="empty" class="empty hidden">
+    <div class="big">🎬</div>
+    <p>Aucune vidéo trouvée sur cette page.</p>
+    <small>Lance la vidéo quelques secondes, puis rouvre l'extension.</small>
+  </div>
+  <footer id="foot" class="hidden"><a id="account" href="#">Mon compte</a> · <a id="logout" href="#">Changer de clé</a></footer>
+
+  <script src="config.js"></script>
+  <script src="license.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
