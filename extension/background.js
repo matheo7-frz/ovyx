@@ -106,7 +106,23 @@ chrome.tabs.onRemoved.addListener(tabId => {
   chrome.storage.session.remove('t' + tabId);
 });
 
+// Mise à jour : on attend que l'appli PC ait remplacé les fichiers, puis on recharge l'extension
+async function waitForNewVersion(target, fallback) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < 90000) {
+    await new Promise(r => setTimeout(r, 2000));
+    try {
+      const m = await (await fetch(chrome.runtime.getURL('manifest.json') + '?t=' + Date.now(), { cache: 'no-store' })).json();
+      if (m.version === target) { chrome.runtime.reload(); return; }
+    } catch {}
+    await chrome.storage.local.get('upd'); // garde le service actif
+  }
+  // L'extension n'a pas été installée depuis l'appli OVYX : on propose le téléchargement classique
+  chrome.tabs.create({ url: fallback });
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg.cmd === 'selfUpdate') { waitForNewVersion(msg.target, msg.fallback); return; }
   if (msg.cmd === 'list') { getList(msg.tabId).then(reply); return true; }
   if (msg.cmd === 'clear') { clearTab(msg.tabId).then(() => reply(true)); return true; }
 });

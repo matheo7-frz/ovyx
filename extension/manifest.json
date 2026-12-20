@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "OVYX",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Télécharge les vidéos de tous les sites en qualité max (jusqu'à 4K), image et son dans un seul MP4. Fait par math_0235.",
   "author": "math_0235",
   "icons": {

@@ -12,7 +12,7 @@ import uuid
 import yt_dlp
 
 APP_NAME = 'OVYX'
-VERSION = '1.0.3'
+VERSION = '1.0.4'
 API = 'https://ctlpisttwjiyfygfsiqm.supabase.co/functions/v1/license'
 SITE = 'https://matheo7-frz.github.io/ovyx'
 OFFLINE_GRACE = 3 * 86400
@@ -346,9 +346,60 @@ def register_protocol():
 
 
 def url_from_arg(arg):
-    """ovyx://telecharger?url=... -> lien de la vidéo"""
+    """ovyx://telecharger?url=... -> lien de la vidéo ; ovyx://maj-extension -> 'maj-extension'"""
     from urllib.parse import urlparse, parse_qs
+    if arg.startswith('ovyx://maj-extension'):
+        return 'maj-extension'
     if arg.startswith('ovyx:'):
         q = parse_qs(urlparse(arg).query)
         return (q.get('url') or [''])[0]
     return arg if arg.startswith(('http://', 'https://')) else ''
+
+
+# ---------- Extension gérée par l'appli (mise à jour en un clic) ----------
+def ext_dir():
+    return os.path.join(data_dir(), 'extension')
+
+
+def installed_ext_version():
+    try:
+        with open(os.path.join(ext_dir(), 'manifest.json'), encoding='utf-8') as f:
+            return json.load(f).get('version')
+    except Exception:
+        return None
+
+
+def update_extension():
+    """Télécharge la dernière extension sur GitHub et remplace les fichiers du dossier géré.
+    Renvoie la version installée. Le navigateur garde la clé (elle est dans le profil, pas dans le dossier)."""
+    import io, zipfile, tempfile
+    url = f'https://github.com/{GITHUB_REPO}/releases/latest/download/OVYX-extension.zip'
+    req = urllib.request.Request(url, headers={'User-Agent': 'OVYX'})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        data = r.read()
+    z = zipfile.ZipFile(io.BytesIO(data))
+    dest = ext_dir()
+    tmp = tempfile.mkdtemp(prefix='ovyx-ext-', dir=data_dir())
+    root = os.path.realpath(tmp)
+    for m in z.infolist():
+        target = os.path.realpath(os.path.join(tmp, m.filename))
+        if not target.startswith(root + os.sep):      # protection contre les chemins piégés
+            continue
+        if m.is_dir():
+            os.makedirs(target, exist_ok=True)
+        else:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            with z.open(m) as src, open(target, 'wb') as out:
+                shutil.copyfileobj(src, out)
+    if not os.path.exists(os.path.join(tmp, 'manifest.json')):
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise Exception('Archive de l\'extension invalide.')
+    # Remplace le contenu en gardant le même dossier (même identifiant d'extension dans le navigateur)
+    os.makedirs(dest, exist_ok=True)
+    for name in os.listdir(dest):
+        pth = os.path.join(dest, name)
+        shutil.rmtree(pth, ignore_errors=True) if os.path.isdir(pth) else os.remove(pth)
+    for name in os.listdir(tmp):
+        shutil.move(os.path.join(tmp, name), os.path.join(dest, name))
+    shutil.rmtree(tmp, ignore_errors=True)
+    return installed_ext_version()

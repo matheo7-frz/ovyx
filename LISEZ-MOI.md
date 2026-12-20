@@ -79,3 +79,9 @@ Garde `ovyx.jks` précieusement et ne le partage jamais.
 4. GitHub reconstruit tout et, comme le numéro de version a changé, publie la version tout seul. Les applis préviennent toutes seules :
    - appli PC et APK : bouton « ⬆ Mise à jour » qui télécharge la nouvelle version ;
    - extension : bandeau « Nouvelle version » dans la fenêtre de l'extension.
+
+## Mise à jour de l'extension en un clic
+L'appli PC installe l'extension dans son dossier (`%APPDATA%\OVYX\extension` sur Windows).
+Bouton « 🧩 Extension » dans l'appli : copie le chemin et explique comment la charger (une seule fois).
+Ensuite, le bandeau « ⬆ Mettre à jour » de l'extension demande à l'appli de télécharger la nouvelle
+version sur GitHub, remplace les fichiers, et l'extension se recharge toute seule (la clé est gardée).

@@ -7,7 +7,7 @@ import threading
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon, QPixmap
-from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QMessageBox, QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QProgressBar, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
 
 import core
@@ -55,6 +55,7 @@ class Bus(QObject):
     job = Signal(object)
     lic = Signal(object)
     update = Signal(object)
+    ext = Signal(object)
 
 
 class JobCard(QFrame):
@@ -135,6 +136,7 @@ class Main(QWidget):
         self.bus.job.connect(self.on_job)
         self.bus.lic.connect(self.on_license)
         self.bus.update.connect(self.on_update)
+        self.bus.ext.connect(self.on_ext)
         self.cards = {}
         self.unlocked = False
 
@@ -175,6 +177,8 @@ class Main(QWidget):
 
         self.check_license()
         threading.Thread(target=lambda: self.bus.update.emit(core.check_update()), daemon=True).start()
+        if not core.installed_ext_version():
+            self.update_ext(show=False)
         # Signal « en ligne » toutes les 10 minutes (compteurs du site)
         self.ping_timer = QTimer(self)
         self.ping_timer.timeout.connect(lambda: self.cfg.get('key') and self.check_license())
@@ -274,6 +278,9 @@ class Main(QWidget):
         foot = QHBoxLayout()
         acc = klass(QPushButton('Mon compte'), 'ghost small')
         acc.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(core.SITE + '/compte.html')))
+        extb = klass(QPushButton('🧩 Extension'), 'ghost small')
+        extb.clicked.connect(lambda: self.update_ext(show=True))
+        foot.addWidget(extb)
         chg = klass(QPushButton('Changer de clé'), 'ghost small')
         chg.clicked.connect(self.change_key)
         foot.addWidget(acc)
@@ -301,8 +308,39 @@ class Main(QWidget):
         self.cfg.set('last_result', None)
         self.on_license({'ok': False, 'mode': 'nokey'})
 
+    # ----- Extension gérée par l'appli -----
+    def update_ext(self, show=False):
+        def work():
+            try:
+                self.bus.ext.emit({'ok': True, 'version': core.update_extension(), 'show': show})
+            except Exception as e:
+                self.bus.ext.emit({'ok': False, 'error': str(e), 'show': True})
+        threading.Thread(target=work, daemon=True).start()
+
+    def on_ext(self, r):
+        if not r.get('show'):
+            return
+        if r['ok']:
+            path = core.ext_dir()
+            QGuiApplication.clipboard().setText(path)
+            self.last_clip = path
+            QMessageBox.information(self, 'Extension OVYX',
+                f"Extension OVYX {r['version']} prête ✓\n\n"
+                f"Dossier (déjà copié) :\n{path}\n\n"
+                "Première fois seulement :\n"
+                "1. Ouvre opera://extensions (ou chrome://extensions)\n"
+                "2. Active le « Mode développeur »\n"
+                "3. Si une ancienne extension OVYX est là, supprime-la\n"
+                "4. « Charger l'extension non empaquetée » → colle le dossier\n\n"
+                "Ensuite, le bouton « Mettre à jour » de l'extension fait tout tout seul.")
+        else:
+            QMessageBox.warning(self, 'Extension OVYX', 'Mise à jour impossible : ' + r.get('error', ''))
+
     def receive(self, url):
         """Lien reçu de l'extension (ovyx://) : on lance le téléchargement."""
+        if url == 'maj-extension':
+            self.update_ext(show=False)
+            return
         if not url:
             return
         self.showNormal(); self.raise_(); self.activateWindow()
@@ -418,7 +456,10 @@ def main():
         c = server.nextPendingConnection()
         if c and c.waitForReadyRead(1000):
             msg = bytes(c.readAll()).decode(errors='ignore')
-            w.receive(msg if msg != 'show' else '') if msg != 'show' else (w.showNormal(), w.raise_(), w.activateWindow())
+            if msg == 'show':
+                w.showNormal(); w.raise_(); w.activateWindow()
+            else:
+                w.receive(msg)
     server.newConnection.connect(incoming)
 
     if link:

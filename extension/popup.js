@@ -185,9 +185,17 @@ async function checkUpdate() {
   const newer = a[0] - b[0] || (a[1] || 0) - (b[1] || 0) || (a[2] || 0) - (b[2] || 0);
   if (newer > 0) {
     const bar = $('updbar');
-    bar.textContent = '⬆ Nouvelle version ' + upd.tag + ' disponible : clique pour la télécharger';
-    bar.href = upd.url;
+    bar.textContent = '⬆ Mettre à jour vers la version ' + upd.tag;
+    bar.href = '#';
     bar.classList.remove('hidden');
+    bar.onclick = async e => {
+      e.preventDefault();
+      bar.textContent = '⏳ Mise à jour en cours… (l\'appli OVYX s\'en occupe)';
+      // L'appli PC télécharge et remplace les fichiers ; le service en arrière-plan recharge l'extension
+      chrome.runtime.sendMessage({ cmd: 'selfUpdate', target: upd.tag, fallback: upd.url });
+      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+      chrome.tabs.update(tab.id, { url: 'ovyx://maj-extension' });
+    };
   }
 }
 
