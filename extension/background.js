@@ -1,3 +1,5 @@
+importScripts('config.js', 'license.js');
+
 // OVYX — fait par math_0235
 // Écoute le trafic des onglets et repère les fichiers vidéo / audio / flux HLS.
 
@@ -108,3 +110,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.cmd === 'list') { getList(msg.tabId).then(reply); return true; }
   if (msg.cmd === 'clear') { clearTab(msg.tabId).then(() => reply(true)); return true; }
 });
+
+// Signal « en ligne » toutes les 15 minutes (pour les compteurs du site), seulement avec une clé
+chrome.alarms.create('ovyx-ping', { periodInMinutes: 15, delayInMinutes: 1 });
+chrome.alarms.onAlarm.addListener(a => { if (a.name === 'ovyx-ping') licenseStatus(true).catch(() => {}); });

@@ -53,6 +53,17 @@
   </div>
 </header>
 
+<section id="stats" style="padding-top:20px">
+  <div class="wrap">
+    <div class="stats">
+      <div class="stat"><b id="sOnline">–</b><span><i class="dot"></i>connectés en ce moment</span></div>
+      <div class="stat"><b id="sMembers">–</b><span>membres</span></div>
+      <div class="stat"><b id="sInstalls">–</b><span>installations actives</span></div>
+    </div>
+    <p class="statnote" id="sSplit"></p>
+  </div>
+</section>
+
 <section id="fonctions">
   <div class="wrap">
     <div class="title"><h2>Pourquoi OVYX ?</h2><p>Tout ce qu'il faut, rien de compliqué.</p></div>
@@ -136,6 +147,25 @@
 
 <script src="config.js"></script>
 <script>
+  // Compteurs en direct : uniquement des vrais comptes Discord qui utilisent OVYX (aucun nom affiché)
+  async function stats() {
+    try {
+      const r = await fetch(OVYX.SUPABASE_URL + '/rest/v1/rpc/public_stats', {
+        method: 'POST', headers: { apikey: OVYX.SUPABASE_KEY, 'Content-Type': 'application/json' }, body: '{}'
+      });
+      const s = await r.json();
+      const count = (id, n) => {
+        const el = document.getElementById(id), t0 = performance.now(), from = parseInt(el.dataset.v || 0);
+        el.dataset.v = n;
+        const step = t => { const k = Math.min(1, (t - t0) / 900); el.textContent = Math.round(from + (n - from) * k).toLocaleString('fr-BE'); if (k < 1) requestAnimationFrame(step); };
+        requestAnimationFrame(step);
+      };
+      count('sOnline', s.en_ligne); count('sMembers', s.membres); count('sInstalls', s.installations);
+      document.getElementById('sSplit').textContent = `🧩 ${s.extension} extension · 🪟🐧 ${s.pc} PC · 🤖 ${s.android} Android`;
+    } catch {}
+  }
+  stats(); setInterval(stats, 60000);
+
   for (const [id, k] of [['dlExt', 'DL_EXTENSION'], ['dlWin', 'DL_WINDOWS'], ['dlLin', 'DL_LINUX'], ['dlApk', 'DL_APK']]) {
     document.getElementById(id).href = OVYX[k];
   }

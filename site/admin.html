@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin — OVYX</title>
+<link rel="icon" href="img/favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><div class="wrap"><a href="index.html" class="logo"><img src="img/logo.png" alt="">OV<b>YX</b></a>
+  <div class="links"><a href="compte.html">Mon compte</a></div></div></nav>
+<main class="admin">
+  <h1>👑 Admin OVYX</h1>
+  <div class="stats">
+    <div class="stat"><b id="sOnline">–</b><span><i class="dot"></i>connectés</span></div>
+    <div class="stat"><b id="sPaid">–</b><span>abonnés payants</span></div>
+    <div class="stat"><b id="sAll">–</b><span>comptes créés</span></div>
+  </div>
+  <p id="msg" class="hint"></p>
+  <table>
+    <thead><tr><th>Membre</th><th>Statut</th><th>Jusqu'au</th><th>Appareils</th><th>Dernière activité</th><th>Inscrit le</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb = supabase.createClient(OVYX.SUPABASE_URL, OVYX.SUPABASE_KEY);
+const d = v => v ? new Date(v).toLocaleString('fr-BE', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function load() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { location.href = 'compte.html'; return; }
+  const { data, error } = await sb.rpc('admin_members');
+  if (error) { document.getElementById('msg').textContent = 'Page réservée au créateur.'; return; }
+  const now = Date.now();
+  document.getElementById('sAll').textContent = data.length;
+  document.getElementById('sPaid').textContent = data.filter(m => m.statut === 'Premium').length;
+  document.getElementById('sOnline').textContent = data.filter(m => m.derniere_visite && now - new Date(m.derniere_visite) < 15 * 60000).length;
+  document.getElementById('rows').innerHTML = data.map(m => `<tr>
+    <td>${m.avatar ? `<img src="${esc(m.avatar)}" alt="">` : ''}${esc(m.nom || 'Sans nom')}</td>
+    <td><span class="tagst t-${esc(m.statut)}">${esc(m.statut)}</span></td>
+    <td>${m.statut === 'Créateur' ? 'à vie' : d(m.fin)}</td>
+    <td>${m.appareils} ${m.produits ? '<small class="hint">(' + esc(m.produits) + ')</small>' : ''}</td>
+    <td>${d(m.derniere_visite)}</td><td>${d(m.inscrit)}</td></tr>`).join('');
+}
+load(); setInterval(load, 60000);
+</script>
+</body>
+</html>

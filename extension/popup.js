@@ -59,7 +59,7 @@ async function showLicense() {
     $('lock').classList.add('hidden');
     bar.classList.remove('hidden');
     bar.className = 'licbar ' + st.mode;
-    bar.textContent = st.mode === 'pro'
+    bar.textContent = st.owner ? '👑 Créateur · accès à vie' + (st.name ? ' · ' + st.name : '') : st.mode === 'pro'
       ? '⭐ Accès Premium actif' + (st.name ? ' · ' + st.name : '')
       : '🎁 Essai gratuit : encore ' + st.daysLeft + ' jour' + (st.daysLeft > 1 ? 's' : '');
     $('foot').classList.remove('hidden');

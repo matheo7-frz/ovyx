@@ -4,7 +4,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 const MAX_DEVICES = 5;
-const PAID = ['active', 'on_trial', 'cancelled', 'past_due'];
+const PAID = ['active', 'on_trial', 'cancelled', 'past_due', 'lifetime'];
 // L'IP compte seulement là où c'est une connexion de maison (pas la 4G/5G du téléphone)
 const IP_PRODUCTS = ['site', 'extension', 'pc'];
 const cors = {
@@ -103,6 +103,7 @@ Deno.serve(async req => {
     valid: true,
     plan: paid ? 'pro' : 'trial',
     expires_at: paid ? p.sub_ends : p.trial_end,
-    name: p.discord_name
+    name: p.discord_name,
+    owner: p.sub_status === 'lifetime'
   });
 });

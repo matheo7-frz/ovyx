@@ -79,8 +79,17 @@ class MainActivity : AppCompatActivity() {
         handleShare(intent)
     }
 
-    override fun onStart() { super.onStart(); Jobs.listen(listener) }
-    override fun onStop() { Jobs.unlisten(listener); super.onStop() }
+    // Signal « en ligne » toutes les 10 minutes quand l'appli est ouverte (compteurs du site)
+    private val pinger = android.os.Handler(android.os.Looper.getMainLooper())
+    private val ping: Runnable = object : Runnable {
+        override fun run() {
+            if (License.savedKey(this@MainActivity) != null) thread { License.check(this@MainActivity) }
+            pinger.postDelayed(this, 10 * 60 * 1000L)
+        }
+    }
+
+    override fun onStart() { super.onStart(); Jobs.listen(listener); pinger.postDelayed(ping, 10 * 60 * 1000L) }
+    override fun onStop() { Jobs.unlisten(listener); pinger.removeCallbacks(ping); super.onStop() }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -115,7 +124,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.main).visibility = if (r.ok) View.VISIBLE else View.GONE
         if (r.ok) {
             if (quiet) { lic.text = ""; return }
-            if (r.mode == "pro") { lic.text = "⭐ Premium"; lic.setTextColor(Color.parseColor("#FFD36B")) }
+            if (r.owner) { lic.text = "👑 Créateur"; lic.setTextColor(Color.parseColor("#FFD36B")) }
+            else if (r.mode == "pro") { lic.text = "⭐ Premium"; lic.setTextColor(Color.parseColor("#FFD36B")) }
             else { lic.text = "🎁 Essai : ${r.days} j"; lic.setTextColor(getColor(R.color.cyan)) }
             if (url.text.isNotEmpty() && intent?.action == Intent.ACTION_SEND) { add(); intent = Intent() }
         } else {

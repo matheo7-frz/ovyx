@@ -1,0 +1,3 @@
+-- Voir la base en ligne : owners (accès à vie pour math_0235), public_stats() (compteurs du site),
+-- admin_members() (page Admin réservée au créateur), handle_new_user() mis à jour.
+-- Appliquée sur le projet Supabase « ovyx » le 20/12/2026.

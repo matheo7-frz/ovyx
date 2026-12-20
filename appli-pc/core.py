@@ -106,7 +106,8 @@ def _to_result(r):
             days = max(0, int((exp - time.time()) // 86400) + 1)
         except Exception:
             days = 0
-        return {'ok': True, 'mode': 'pro' if r.get('plan') == 'pro' else 'trial', 'days': days, 'name': r.get('name')}
+        return {'ok': True, 'mode': 'pro' if r.get('plan') == 'pro' else 'trial', 'days': days, 'name': r.get('name'),
+                'owner': bool(r.get('owner'))}
     return {'ok': False, 'mode': 'expired' if r.get('error') == 'expired' else 'nokey',
             'error': r.get('message') or 'Clé invalide.'}
 

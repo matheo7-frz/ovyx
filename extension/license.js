@@ -41,7 +41,7 @@ async function licenseStatus(force = false) {
 function toResult(r) {
   if (r.valid) {
     const daysLeft = Math.max(0, Math.ceil((new Date(r.expires_at) - Date.now()) / 86400000));
-    return { ok: true, mode: r.plan === 'pro' ? 'pro' : 'trial', daysLeft, name: r.name, expires: r.expires_at };
+    return { ok: true, mode: r.plan === 'pro' ? 'pro' : 'trial', daysLeft, name: r.name, expires: r.expires_at, owner: !!r.owner };
   }
   return { ok: false, mode: r.error === 'expired' ? 'expired' : 'nokey', name: r.name, error: r.message || 'Clé invalide' };
 }

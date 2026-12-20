@@ -16,7 +16,7 @@ object License {
     const val SITE = "https://ovyx.vercel.app"
     private const val GRACE = 3 * 86_400_000L
 
-    data class Result(val ok: Boolean, val mode: String, val days: Int = 0, val name: String? = null, val error: String? = null)
+    data class Result(val ok: Boolean, val mode: String, val days: Int = 0, val name: String? = null, val error: String? = null, val owner: Boolean = false)
 
     private fun prefs(c: Context) = c.getSharedPreferences("ovyx", Context.MODE_PRIVATE)
 
@@ -54,7 +54,7 @@ object License {
             val res = if (r.optBoolean("valid")) {
                 val exp = try { Instant.parse(r.getString("expires_at")).toEpochMilli() } catch (_: Exception) { 0L }
                 val days = (((exp - System.currentTimeMillis()) / 86_400_000L) + 1).toInt().coerceAtLeast(0)
-                Result(true, if (r.optString("plan") == "pro") "pro" else "trial", days, r.optString("name", null))
+                Result(true, if (r.optString("plan") == "pro") "pro" else "trial", days, r.optString("name", null), owner = r.optBoolean("owner"))
             } else {
                 Result(false, if (r.optString("error") == "expired") "expired" else "nokey", error = r.optString("message", "Clé invalide."))
             }

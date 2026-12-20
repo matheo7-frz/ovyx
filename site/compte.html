@@ -45,6 +45,7 @@
       </div>
       <div class="row hidden" id="manage"><a class="btn ghost" id="portal" target="_blank">Gérer mon abonnement</a></div>
     </div>
+    <div class="row hidden" id="adminLink"><a href="admin.html" class="btn cyan">👑 Page Admin</a></div>
     <div class="row"><a href="index.html#telecharger" class="btn ghost">Télécharger OVYX</a><button class="btn ghost" id="logout">Se déconnecter</button></div>
   </div>
 </main>
@@ -54,7 +55,7 @@
 <script>
 const sb = supabase.createClient(OVYX.SUPABASE_URL, OVYX.SUPABASE_KEY);
 const $ = id => document.getElementById(id);
-const PAID = ['active', 'on_trial', 'cancelled', 'past_due'];
+const PAID = ['active', 'on_trial', 'cancelled', 'past_due', 'lifetime'];
 const date = d => new Date(d).toLocaleDateString('fr-BE', { day: 'numeric', month: 'long', year: 'numeric' });
 
 $('btnDiscord').onclick = () => sb.auth.signInWithOAuth({
@@ -98,7 +99,12 @@ async function load() {
   const paid = p.sub_ends && new Date(p.sub_ends) > now && PAID.includes(p.sub_status);
   const trial = new Date(p.trial_end) > now;
   const st = $('status');
-  if (paid) {
+  if (p.sub_status === 'lifetime') {
+    st.className = 'status pro';
+    st.textContent = '👑 Créateur · accès à vie, gratuit';
+    $('buy').classList.add('hidden');
+    $('adminLink').classList.remove('hidden');
+  } else if (paid) {
     st.className = 'status pro';
     st.textContent = (p.sub_status === 'cancelled' ? '⭐ Premium jusqu\'au ' : '⭐ Premium actif · renouvellement le ') + date(p.sub_ends);
     $('buy').classList.add('hidden');

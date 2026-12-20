@@ -174,6 +174,10 @@ class Main(QWidget):
 
         self.check_license()
         threading.Thread(target=lambda: self.bus.update.emit(core.check_update()), daemon=True).start()
+        # Signal « en ligne » toutes les 10 minutes (compteurs du site)
+        self.ping_timer = QTimer(self)
+        self.ping_timer.timeout.connect(lambda: self.cfg.get('key') and self.check_license())
+        self.ping_timer.start(10 * 60 * 1000)
         self.clip_timer = QTimer(self)
         self.clip_timer.timeout.connect(self.peek_clipboard)
         self.clip_timer.start(1200)
@@ -300,7 +304,10 @@ class Main(QWidget):
         self.unlocked = r.get('ok', False)
         if r.get('ok'):
             self.stack.setCurrentIndex(1)
-            if r['mode'] == 'pro':
+            if r.get('owner'):
+                self.lic.setText('👑 Créateur · accès à vie')
+                self.lic.setStyleSheet('background:#ffd36b18; color:#ffd36b;')
+            elif r['mode'] == 'pro':
                 self.lic.setText('⭐ Premium' + (' · ' + r['name'] if r.get('name') else ''))
                 self.lic.setStyleSheet('background:#ffd36b18; color:#ffd36b;')
             else:

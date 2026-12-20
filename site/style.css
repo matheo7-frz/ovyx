@@ -138,3 +138,24 @@ footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; g
 
 .herologo { display: block; width: 130px; height: 130px; margin: 0 auto 26px; border-radius: 30px; box-shadow: 0 0 60px #ff1e5055, 0 20px 50px #000a; }
 .logo img { border-radius: 8px; }
+
+/* Compteurs */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 26px; text-align: center; }
+.stat b { display: block; font: 700 46px 'Space Grotesk', sans-serif; background: linear-gradient(90deg, var(--red), var(--cyan)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.stat span { color: var(--dim); font-size: 15px; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #3dffa0; margin-right: 7px; box-shadow: 0 0 10px #3dffa0; animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.statnote { text-align: center; color: var(--dim); font-size: 14px; margin-top: 14px; }
+@media (max-width: 720px) { .stats { grid-template-columns: 1fr; } }
+/* Admin */
+.admin { width: min(1100px, 94vw); margin: 40px auto; }
+.admin h1 { font-size: 30px; margin-bottom: 18px; }
+.admin table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; font-size: 14px; }
+.admin th, .admin td { padding: 11px 14px; border-bottom: 1px solid var(--line); text-align: left; }
+.admin th { color: var(--dim); font-weight: 600; }
+.admin td img { width: 28px; height: 28px; border-radius: 50%; vertical-align: middle; margin-right: 8px; }
+.tagst { padding: 3px 9px; border-radius: 10px; font-size: 12px; font-weight: 700; }
+.t-Créateur { background: #ffd36b22; color: var(--gold); } .t-Premium { background: #3dffa022; color: #3dffa0; }
+.t-Essai { background: #00e6ff18; color: var(--cyan); } .t-Terminé { background: #ff1e5018; color: #ff7a96; }
+.admin .stats { margin-bottom: 22px; }
