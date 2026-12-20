@@ -12,7 +12,7 @@ import uuid
 import yt_dlp
 
 APP_NAME = 'OVYX'
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 API = 'https://ctlpisttwjiyfygfsiqm.supabase.co/functions/v1/license'
 SITE = 'https://ovyx.vercel.app'
 OFFLINE_GRACE = 3 * 86400
