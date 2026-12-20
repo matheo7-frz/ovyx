@@ -1,7 +1,7 @@
 // Réglages du site OVYX — à remplir une fois Supabase et Lemon Squeezy prêts
 window.OVYX = {
-  SUPABASE_URL: 'https://VOTRE-PROJET.supabase.co',
-  SUPABASE_KEY: 'VOTRE-CLE-PUBLIQUE',          // clé « publishable / anon », jamais la clé service
+  SUPABASE_URL: 'https://ctlpisttwjiyfygfsiqm.supabase.co',
+  SUPABASE_KEY: 'sb_publishable_iewB4wS9g4YiGEUPgKPOCA_2u3iaNND',          // clé « publishable / anon », jamais la clé service
   CHECKOUT_MENSUEL: 'https://VOTRE-BOUTIQUE.lemonsqueezy.com/buy/XXXX',
   CHECKOUT_ANNUEL: 'https://VOTRE-BOUTIQUE.lemonsqueezy.com/buy/YYYY',
   PORTAIL_CLIENT: 'https://VOTRE-BOUTIQUE.lemonsqueezy.com/billing',

@@ -3,7 +3,7 @@ const APP = {
   NAME: 'OVYX',              // nom provisoire
   AUTHOR: 'math_0235',
   // Adresse de la fonction Supabase « license » (à remplir après la mise en ligne du serveur)
-  API: 'https://VOTRE-PROJET.supabase.co/functions/v1/license',
+  API: 'https://ctlpisttwjiyfygfsiqm.supabase.co/functions/v1/license',
   SITE: 'https://ovyx.vercel.app',
   BUY: 'https://ovyx.vercel.app/#prix',
   GITHUB_REPO: 'matheo7-frz/ovyx',

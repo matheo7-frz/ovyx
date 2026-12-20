@@ -9,7 +9,7 @@ import java.util.UUID
 
 /** Clé d'accès liée au compte Discord créé sur le site OVYX. */
 object License {
-    const val API = "https://VOTRE-PROJET.supabase.co/functions/v1/license"
+    const val API = "https://ctlpisttwjiyfygfsiqm.supabase.co/functions/v1/license"
     const val SITE = "https://ovyx.vercel.app"
     private const val GRACE = 3 * 86_400_000L
 
