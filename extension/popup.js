@@ -77,7 +77,25 @@ async function showLicense() {
   return false;
 }
 
+// Sites où le navigateur ne voit pas la vraie vidéo : on passe par l'appli PC (yt-dlp)
+const APP_SITES = /(^|\.)(youtube\.com|youtu\.be|music\.youtube\.com)$/i;
+
+function showAppCard(tab, unlocked) {
+  let host = '';
+  try { host = new URL(tab.url).hostname; } catch {}
+  const card = $('app');
+  if (!APP_SITES.test(host) || !unlocked) { card.classList.add('hidden'); return false; }
+  card.classList.remove('hidden');
+  $('openApp').onclick = () => {
+    chrome.tabs.update(tab.id, { url: 'ovyx://telecharger?url=' + encodeURIComponent(tab.url) });
+    setTimeout(() => window.close(), 300);
+  };
+  $('getApp').onclick = e => { e.preventDefault(); chrome.tabs.create({ url: APP.SITE + '/#telecharger' }); };
+  return true;
+}
+
 async function render(tab, unlocked) {
+  const viaApp = showAppCard(tab, unlocked);
   const title = cleanName(tab.title);
   let items = await chrome.runtime.sendMessage({ cmd: 'list', tabId: tab.id }) || [];
   const known = new Set(items.map(i => i.url));
@@ -96,7 +114,7 @@ async function render(tab, unlocked) {
 
   const list = $('list');
   list.innerHTML = '';
-  $('empty').classList.toggle('hidden', items.length > 0);
+  $('empty').classList.toggle('hidden', items.length > 0 || viaApp);
 
   items.forEach((it, idx) => {
     const isAudio = AUDIO_EXT.includes(it.ext);

@@ -12,7 +12,7 @@ import uuid
 import yt_dlp
 
 APP_NAME = 'OVYX'
-VERSION = '1.0.2'
+VERSION = '1.0.3'
 API = 'https://ctlpisttwjiyfygfsiqm.supabase.co/functions/v1/license'
 SITE = 'https://matheo7-frz.github.io/ovyx'
 OFFLINE_GRACE = 3 * 86400
@@ -313,3 +313,42 @@ def check_update():
         return {'version': tag.lstrip('vV'), 'url': url}
     except Exception:
         return None
+
+
+# ---------- Lien ovyx:// (bouton de l'extension) ----------
+def register_protocol():
+    """Fait en sorte que les liens ovyx:// ouvrent cette appli (Windows et Linux)."""
+    exe = sys.executable if getattr(sys, 'frozen', False) else None
+    if not exe:
+        return
+    try:
+        if sys.platform == 'win32':
+            import winreg
+            base = r'Software\Classes\ovyx'
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base) as k:
+                winreg.SetValueEx(k, '', 0, winreg.REG_SZ, 'URL:OVYX')
+                winreg.SetValueEx(k, 'URL Protocol', 0, winreg.REG_SZ, '')
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base + r'\DefaultIcon') as k:
+                winreg.SetValueEx(k, '', 0, winreg.REG_SZ, f'"{exe}",0')
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, base + r'\shell\open\command') as k:
+                winreg.SetValueEx(k, '', 0, winreg.REG_SZ, f'"{exe}" "%1"')
+        elif sys.platform.startswith('linux'):
+            d = os.path.join(os.path.expanduser('~'), '.local', 'share', 'applications')
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, 'ovyx.desktop'), 'w') as f:
+                f.write('[Desktop Entry]\nType=Application\nName=OVYX\n'
+                        f'Exec="{exe}" %u\nMimeType=x-scheme-handler/ovyx;\nTerminal=false\n')
+            import subprocess
+            subprocess.run(['xdg-mime', 'default', 'ovyx.desktop', 'x-scheme-handler/ovyx'],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+    except Exception:
+        pass
+
+
+def url_from_arg(arg):
+    """ovyx://telecharger?url=... -> lien de la vidéo"""
+    from urllib.parse import urlparse, parse_qs
+    if arg.startswith('ovyx:'):
+        q = parse_qs(urlparse(arg).query)
+        return (q.get('url') or [''])[0]
+    return arg if arg.startswith(('http://', 'https://')) else ''

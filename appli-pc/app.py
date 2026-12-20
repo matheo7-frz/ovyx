@@ -5,6 +5,7 @@ import sys
 import threading
 
 from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon, QPixmap
 from PySide6.QtWidgets import (QApplication, QComboBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QLineEdit,
                                QProgressBar, QPushButton, QScrollArea, QStackedWidget, QVBoxLayout, QWidget)
@@ -300,8 +301,22 @@ class Main(QWidget):
         self.cfg.set('last_result', None)
         self.on_license({'ok': False, 'mode': 'nokey'})
 
+    def receive(self, url):
+        """Lien reçu de l'extension (ovyx://) : on lance le téléchargement."""
+        if not url:
+            return
+        self.showNormal(); self.raise_(); self.activateWindow()
+        self.url.setText(url)
+        if self.unlocked:
+            self.add()
+        else:
+            self.pending = url
+
     def on_license(self, r):
         self.unlocked = r.get('ok', False)
+        if self.unlocked and getattr(self, 'pending', None):
+            self.url.setText(self.pending); self.pending = None
+            QTimer.singleShot(200, self.add)
         if r.get('ok'):
             self.stack.setCurrentIndex(1)
             if r.get('owner'):
@@ -379,11 +394,35 @@ def main():
         except Exception:
             pass
     app = QApplication(sys.argv)
+    link = core.url_from_arg(sys.argv[1]) if len(sys.argv) > 1 else ''
+
+    # Une seule fenêtre OVYX : si elle est déjà ouverte, on lui envoie le lien et on s'arrête
+    name = 'ovyx-math0235'
+    sock = QLocalSocket()
+    sock.connectToServer(name)
+    if sock.waitForConnected(300):
+        sock.write((link or 'show').encode())
+        sock.waitForBytesWritten(1000)
+        sock.disconnectFromServer()
+        return
+    QLocalServer.removeServer(name)
+    server = QLocalServer()
+    server.listen(name)
+
+    core.register_protocol()
     app.setStyleSheet(CSS)
     w = Main()
     w.show()
-    if len(sys.argv) > 1 and sys.argv[1].startswith('http'):
-        w.url.setText(sys.argv[1])
+
+    def incoming():
+        c = server.nextPendingConnection()
+        if c and c.waitForReadyRead(1000):
+            msg = bytes(c.readAll()).decode(errors='ignore')
+            w.receive(msg if msg != 'show' else '') if msg != 'show' else (w.showNormal(), w.raise_(), w.activateWindow())
+    server.newConnection.connect(incoming)
+
+    if link:
+        QTimer.singleShot(0, lambda: w.receive(link))
     sys.exit(app.exec())
 
 

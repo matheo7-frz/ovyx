@@ -83,3 +83,8 @@ select { background: var(--card2); color: var(--txt); border: 1px solid #ffffff2
 
 .updbar { display: block; padding: 8px 14px; background: #00e6ff; color: #04121a; font-weight: 700; font-size: 12px; text-decoration: none; }
 .updbar:hover { filter: brightness(1.1); }
+
+.appcard { margin: 10px; padding: 16px; text-align: center; background: linear-gradient(135deg, #00e6ff12, #ff1e5012); border: 1px solid #00e6ff40; border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+.appcard .big { font-size: 26px; }
+.appcard p { font-size: 12px; } .appcard small { color: var(--dim); }
+.appcard a { color: var(--dim); font-size: 11px; }
