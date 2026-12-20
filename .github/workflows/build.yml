@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 jobs:
   version:
@@ -23,6 +25,19 @@ jobs:
           V=$(python3 -c "import json;print(json.load(open('extension/manifest.json'))['version'])")
           echo "version=$V" >> $GITHUB_OUTPUT
           if gh release view "v$V" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "nouvelle=false" >> $GITHUB_OUTPUT; else echo "nouvelle=true" >> $GITHUB_OUTPUT; fi
+
+  # Le site web, mis en ligne sur GitHub Pages à chaque envoi
+  site:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - id: d
+        uses: actions/deploy-pages@v4
 
   extension:
     runs-on: ubuntu-latest

@@ -12,9 +12,9 @@ import uuid
 import yt_dlp
 
 APP_NAME = 'OVYX'
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 API = 'https://ctlpisttwjiyfygfsiqm.supabase.co/functions/v1/license'
-SITE = 'https://ovyx.vercel.app'
+SITE = 'https://matheo7-frz.github.io/ovyx'
 OFFLINE_GRACE = 3 * 86400
 GITHUB_REPO = 'matheo7-frz/ovyx'
 

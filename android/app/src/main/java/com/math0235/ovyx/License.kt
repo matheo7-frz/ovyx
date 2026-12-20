@@ -13,7 +13,7 @@ import java.util.UUID
 /** Clé d'accès liée au compte Discord créé sur le site OVYX. */
 object License {
     const val API = "https://ctlpisttwjiyfygfsiqm.supabase.co/functions/v1/license"
-    const val SITE = "https://ovyx.vercel.app"
+    const val SITE = "https://matheo7-frz.github.io/ovyx"
     private const val GRACE = 3 * 86_400_000L
 
     data class Result(val ok: Boolean, val mode: String, val days: Int = 0, val name: String? = null, val error: String? = null, val owner: Boolean = false)

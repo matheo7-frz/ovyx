@@ -28,7 +28,7 @@ Compte avec Discord, 1 mois gratuit, puis 4,99 €/mois ou 29,99 €/an.
 2. Onglet **OAuth2** : copie le **Client ID** et le **Client Secret**.
 3. Ajoute la redirection : `https://xxxx.supabase.co/auth/v1/callback`
 4. Dans Supabase → **Authentication → Sign In / Providers → Discord** : active, colle l'ID et le secret.
-5. Dans Supabase → **Authentication → URL Configuration** : mets l'adresse de ton site (ex. `https://ovyx.vercel.app`) dans « Site URL » et `https://ovyx.vercel.app/compte.html` dans « Redirect URLs ».
+5. Dans Supabase → **Authentication → URL Configuration** : mets l'adresse de ton site (ex. `https://matheo7-frz.github.io/ovyx`) dans « Site URL » et `https://matheo7-frz.github.io/ovyx/compte.html` dans « Redirect URLs ».
 
 ### 3. Paiements (Lemon Squeezy)
 1. Crée un compte sur https://lemonsqueezy.com (il faut être majeur, ou qu'un parent ouvre le compte).
